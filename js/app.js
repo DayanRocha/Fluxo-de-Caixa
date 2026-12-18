@@ -1,0 +1,1415 @@
+import {
+  DEFAULT_PRICE_MACO,
+  ajustarDataParaMes,
+  arredondarMoeda,
+  escaparHTML,
+  formatarDataBR,
+  formatarMacos,
+  formatarMesBR,
+  formatarMoeda,
+  gerarId,
+  normalizarTexto,
+  obterDataHojeLocalISO,
+  obterMesAtualLocal,
+  slugifyArquivo
+} from "./formatters.js";
+import {
+  criarPayloadBackup,
+  interpretarPayloadBackup
+} from "./storage.js";
+import {
+  abrirWhatsAppComTexto,
+  copiarTextoSeguro,
+  dispararDownloadArquivo,
+  gerarCSVDoMes,
+  gerarTextoFechamentoEmpresa,
+  gerarTextoNotaPedido,
+  gerarTextoResumoFechamentoMes,
+  obterFechamentosPorEmpresaMes
+} from "./reports.js";
+import { isSupabaseConfigured } from "./supabaseClient.js";
+import {
+  buscarDadosDaNuvem,
+  deletarEmpresaNuvem,
+  deletarLancamentoNuvem,
+  deletarLancamentosMesNuvem,
+  deletarTodosLancamentosNuvem,
+  enviarDadosLocaisParaNuvem,
+  inserirEmpresaNuvem,
+  salvarConfiguracoesNuvem,
+  upsertLancamentoNuvem
+} from "./supabaseSync.js";
+
+// Estado da aplicação (fonte única de verdade: Supabase — sem localStorage)
+let lancamentos = [];
+let empresasSalvas = [];
+let config = { precoPadraoMaco: DEFAULT_PRICE_MACO };
+
+let itensRascunho = [];
+let itemRascunhoEditIndex = null;
+let lancamentoEditandoId = null;
+let filtroFluxo = "todos";
+let filtroLancamentosMes = "todos";
+let termoBusca = "";
+let notaAtualPayload = null;
+let toastTimer = null;
+let deferredInstallPrompt = null;
+let sincronizandoNuvem = false;
+
+// Elementos principais
+const elMonth = document.getElementById("selectedMonth");
+const elEntradaData = document.getElementById("entradaData");
+const elEntradaPedidoRef = document.getElementById("entradaPedidoRef");
+const elEntradaEmpresa = document.getElementById("entradaEmpresa");
+const elSaidaData = document.getElementById("saidaData");
+const elSaidaCategoria = document.getElementById("saidaCategoria");
+const elSaidaDescricao = document.getElementById("saidaDescricao");
+const elSaidaValor = document.getElementById("saidaValor");
+const elItemNome = document.getElementById("itemNomeInput");
+const elItemQtd = document.getElementById("itemQtdInput");
+const elItemPreco = document.getElementById("itemPrecoInput");
+const elBuscaLancamentos = document.getElementById("buscaLancamentos");
+const elModalNota = document.getElementById("modalNota");
+const elModalConfig = document.getElementById("modalConfig");
+const elToast = document.getElementById("toast");
+const elStatusConexao = document.getElementById("statusConexao");
+const elBtnInstalarApp = document.getElementById("btnInstalarApp");
+
+// Datas iniciais locais (evita virada incorreta por fuso UTC)
+const mesAtual = obterMesAtualLocal();
+const dataHojeISO = obterDataHojeLocalISO();
+
+elMonth.value = mesAtual;
+elEntradaData.value = dataHojeISO;
+elSaidaData.value = dataHojeISO;
+elItemPreco.value = config.precoPadraoMaco.toFixed(2);
+
+// Utilitários de UI
+function mostrarToast(msg) {
+  elToast.textContent = msg;
+  elToast.classList.add("show");
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    elToast.classList.remove("show");
+  }, 2600);
+}
+
+function atualizarStatusConexao() {
+  const online = navigator.onLine;
+  elStatusConexao.textContent = online ? "Online" : "Offline";
+  elStatusConexao.classList.toggle("offline", !online);
+  elStatusConexao.title = online
+    ? "Conectado — os dados também funcionam offline"
+    : "Sem internet — você pode continuar usando normalmente offline";
+}
+
+function ativarAba(nomeAba) {
+  const abasValidas = ["entrada", "saida", "lancamentos-mes", "fluxo-mes"];
+  const alvo = abasValidas.includes(nomeAba) ? nomeAba : "entrada";
+
+  document.querySelectorAll(".tab-btn").forEach((btn) => {
+    const ativo = btn.dataset.tab === alvo;
+    btn.classList.toggle("active", ativo);
+    btn.setAttribute("aria-selected", String(ativo));
+  });
+
+  document.querySelectorAll(".bottom-nav-btn").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.tab === alvo);
+  });
+
+  document.querySelectorAll(".tab-panel").forEach((panel) => {
+    panel.classList.toggle("active", panel.id === `tab-${alvo}`);
+  });
+
+  renderizarTudo();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function abrirModal(modalEl) {
+  modalEl.classList.add("open");
+  document.body.style.overflow = "hidden";
+}
+
+function fecharModal(modalEl) {
+  modalEl.classList.remove("open");
+  if (
+    !elModalNota.classList.contains("open") &&
+    !elModalConfig.classList.contains("open")
+  ) {
+    document.body.style.overflow = "";
+  }
+}
+
+// Helper: exige Supabase online e configurado antes de gravar/apagar
+async function executarOperacaoSupabase(fn, acaoTexto = "salvar") {
+  if (!isSupabaseConfigured) {
+    mostrarToast("Supabase não configurado. Preencha .env.local e execute supabase/schema.sql.");
+    return false;
+  }
+  if (!navigator.onLine) {
+    mostrarToast("Sem internet. Conecte-se para salvar no Supabase.");
+    return false;
+  }
+  try {
+    await fn();
+    return true;
+  } catch (err) {
+    console.warn(`Falha ao ${acaoTexto} no Supabase:`, err);
+    mostrarToast(`Erro ao ${acaoTexto} no Supabase: ${err?.message || "verifique o schema SQL"}`);
+    return false;
+  }
+}
+
+function atualizarUISupabase() {
+  const textoStatus = document.getElementById("textoStatusSupabase");
+  const btnSync = document.getElementById("btnSincronizarAgora");
+
+  if (!isSupabaseConfigured) {
+    textoStatus.textContent =
+      "Supabase ainda não configurado. Preencha VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY no arquivo .env.local (e nas variáveis da Vercel) e execute supabase/schema.sql.";
+    btnSync.classList.add("hidden");
+    return;
+  }
+
+  textoStatus.textContent = sincronizandoNuvem
+    ? "Carregando dados diretamente do Supabase..."
+    : "Conectado ao Supabase (modo pessoal). Todos os dados são salvos diretamente no banco de dados (não localmente).";
+  btnSync.classList.remove("hidden");
+}
+
+async function sincronizarDaNuvem(silencioso = false) {
+  if (!isSupabaseConfigured || sincronizandoNuvem) return;
+  sincronizandoNuvem = true;
+  atualizarUISupabase();
+
+  try {
+    const remoto = await buscarDadosDaNuvem();
+    lancamentos = remoto.lancamentos;
+    empresasSalvas = remoto.empresasSalvas;
+    config = remoto.config;
+
+    if (itemRascunhoEditIndex === null) {
+      elItemPreco.value = config.precoPadraoMaco.toFixed(2);
+      atualizarPreviewItem();
+    }
+
+    renderizarEmpresasSalvas();
+    renderizarSugestoesHortalicas();
+    renderizarTudo();
+    atualizarEstatisticasModalConfig();
+
+    if (!silencioso) {
+      mostrarToast(`Dados atualizados! ${lancamentos.length} lançamento(s) no Supabase.`);
+    }
+  } catch (err) {
+    console.warn("Erro ao carregar dados do Supabase:", err);
+    mostrarToast(`Erro ao carregar do Supabase: ${err.message || "execute o novo supabase/schema.sql"}`);
+  } finally {
+    sincronizandoNuvem = false;
+    atualizarUISupabase();
+  }
+}
+
+// Empresas salvas e sugestões de hortaliças
+async function adicionarEmpresaSalva(nome, silencioso = false) {
+  const limpo = String(nome || "").trim();
+  if (!limpo) {
+    if (!silencioso) mostrarToast("Digite o nome da empresa para salvar.");
+    return false;
+  }
+  const existe = empresasSalvas.some((e) => e.toLowerCase() === limpo.toLowerCase());
+  if (existe) {
+    if (!silencioso) mostrarToast(`"${limpo}" já está salva.`);
+    return true;
+  }
+
+  const ok = await executarOperacaoSupabase(() => inserirEmpresaNuvem(limpo), "salvar empresa");
+  if (!ok) return false;
+
+  empresasSalvas.push(limpo);
+  empresasSalvas.sort((a, b) => a.localeCompare(b, "pt-BR"));
+  renderizarEmpresasSalvas();
+  if (!silencioso) mostrarToast(`Empresa "${limpo}" salva no Supabase!`);
+  return true;
+}
+
+async function removerEmpresaSalva(nome) {
+  const ok = await executarOperacaoSupabase(() => deletarEmpresaNuvem(nome), "remover empresa");
+  if (!ok) return;
+
+  empresasSalvas = empresasSalvas.filter((e) => e !== nome);
+  renderizarEmpresasSalvas();
+  renderizarTudo();
+  mostrarToast(`Empresa "${nome}" removida do Supabase.`);
+}
+
+function renderizarEmpresasSalvas() {
+  const datalist = document.getElementById("listaEmpresasSalvas");
+  const chips = document.getElementById("chipsEmpresasSalvas");
+
+  datalist.innerHTML = empresasSalvas
+    .map((emp) => `<option value="${escaparHTML(emp)}"></option>`)
+    .join("");
+
+  if (empresasSalvas.length === 0) {
+    chips.innerHTML = `<span class="helper-note">Nenhuma empresa salva ainda.</span>`;
+    return;
+  }
+
+  chips.innerHTML = empresasSalvas
+    .map(
+      (emp, idx) => `
+      <span class="company-chip">
+        <button type="button" class="company-chip-select" data-action="selecionar-empresa" data-index="${idx}">
+          ${escaparHTML(emp)}
+        </button>
+        <button type="button" class="company-chip-del" title="Remover empresa salva" aria-label="Remover ${escaparHTML(emp)}" data-action="remover-empresa" data-index="${idx}">×</button>
+      </span>
+    `
+    )
+    .join("");
+}
+
+function renderizarSugestoesHortalicas() {
+  const datalist = document.getElementById("listaHortalicasSugeridas");
+  const padroes = [
+    "Alface crespa",
+    "Alface americana",
+    "Alface roxa",
+    "Rúcula",
+    "Couve",
+    "Cheiro-verde",
+    "Salsa",
+    "Cebolinha",
+    "Coentro",
+    "Agrião",
+    "Espinafre",
+    "Almeirão",
+    "Manjericão",
+    "Alecrim",
+    "Hortelã"
+  ];
+  const vistas = new Set();
+  const nomes = [];
+
+  lancamentos.forEach((l) => {
+    if (l.tipo === "pedido" && Array.isArray(l.itens)) {
+      l.itens.forEach((it) => {
+        const limpo = String(it.nome || "").trim();
+        const chave = normalizarTexto(limpo);
+        if (limpo && !vistas.has(chave)) {
+          vistas.add(chave);
+          nomes.push(limpo);
+        }
+      });
+    }
+  });
+
+  padroes.forEach((nome) => {
+    const chave = normalizarTexto(nome);
+    if (!vistas.has(chave)) {
+      vistas.add(chave);
+      nomes.push(nome);
+    }
+  });
+
+  nomes.sort((a, b) => a.localeCompare(b, "pt-BR"));
+  datalist.innerHTML = nomes.map((n) => `<option value="${escaparHTML(n)}"></option>`).join("");
+}
+
+// Rascunho de itens do pedido
+function atualizarPreviewItem() {
+  const qtd = parseFloat(elItemQtd.value) || 0;
+  const preco = parseFloat(elItemPreco.value) || 0;
+  document.getElementById("itemSubtotalPreview").textContent = formatarMoeda(qtd * preco);
+}
+
+function limparCamposItemInput(manterPrecoPadrao = true) {
+  elItemNome.value = "";
+  elItemQtd.value = "";
+  if (manterPrecoPadrao) {
+    elItemPreco.value = config.precoPadraoMaco.toFixed(2);
+  }
+  itemRascunhoEditIndex = null;
+  document.getElementById("btnSalvarItemRascunho").textContent = "+ Lançar item";
+  document.getElementById("btnCancelarItemEdit").classList.add("hidden");
+  atualizarPreviewItem();
+}
+
+function calcularEstimativaPedido() {
+  const totalMacos = itensRascunho.reduce((acc, i) => acc + Number(i.qtd || 0), 0);
+  const totalEstimado = arredondarMoeda(
+    itensRascunho.reduce((acc, i) => acc + Number(i.subtotal || 0), 0)
+  );
+
+  document.getElementById("estimativaValor").textContent = formatarMoeda(totalEstimado);
+  document.getElementById("estimativaDetalhe").textContent =
+    `${itensRascunho.length} ${itensRascunho.length === 1 ? "item" : "itens"} • ${formatarMacos(totalMacos)}`;
+
+  return { totalMacos, totalEstimado };
+}
+
+function renderizarItensRascunho() {
+  const container = document.getElementById("listaItensRascunho");
+  document.getElementById("contadorItensRascunho").textContent =
+    `${itensRascunho.length} ${itensRascunho.length === 1 ? "item na lista" : "itens na lista"}`;
+
+  if (itensRascunho.length === 0) {
+    container.innerHTML = `<div class="helper-note" style="padding: 6px 2px;">Nenhum item lançado ainda. Preencha acima e clique em <strong>+ Lançar item</strong>.</div>`;
+    calcularEstimativaPedido();
+    return;
+  }
+
+  container.innerHTML = itensRascunho
+    .map(
+      (it, idx) => `
+      <div class="draft-item-card">
+        <div class="draft-item-info">
+          <strong>${escaparHTML(it.nome)}</strong>
+          <span class="draft-item-sub">${formatarMacos(it.qtd)} × ${formatarMoeda(it.preco)}</span>
+        </div>
+        <div class="draft-item-right">
+          <span class="draft-item-total">${formatarMoeda(it.subtotal)}</span>
+          <button type="button" class="btn-edit-sm" data-action="editar-item-rascunho" data-index="${idx}">Editar</button>
+          <button type="button" class="btn-danger-sm" data-action="excluir-item-rascunho" data-index="${idx}">Excluir</button>
+        </div>
+      </div>
+    `
+    )
+    .join("");
+
+  calcularEstimativaPedido();
+}
+
+function adicionarOuAtualizarItemRascunho() {
+  const nome = elItemNome.value.trim();
+  const qtd = parseFloat(elItemQtd.value) || 0;
+  const preco = arredondarMoeda(parseFloat(elItemPreco.value) || 0);
+
+  if (!nome) {
+    mostrarToast("Informe o nome da hortaliça/venda.");
+    elItemNome.focus();
+    return;
+  }
+  if (qtd <= 0) {
+    mostrarToast("Informe uma quantidade maior que zero.");
+    elItemQtd.focus();
+    return;
+  }
+  if (preco <= 0) {
+    mostrarToast("Informe um preço maior que zero.");
+    elItemPreco.focus();
+    return;
+  }
+
+  const novoItem = {
+    nome,
+    qtd,
+    preco,
+    subtotal: arredondarMoeda(qtd * preco)
+  };
+
+  if (itemRascunhoEditIndex !== null && itensRascunho[itemRascunhoEditIndex]) {
+    itensRascunho[itemRascunhoEditIndex] = novoItem;
+    mostrarToast("Item atualizado na estimativa!");
+  } else {
+    itensRascunho.push(novoItem);
+    mostrarToast("Item lançado! Campos limpos para o próximo.");
+  }
+
+  renderizarItensRascunho();
+  limparCamposItemInput(true);
+  elItemNome.focus();
+}
+
+// Reset de formulários
+function resetarFormularioEntrada(dataMantida) {
+  document.getElementById("formEntrada").reset();
+  elEntradaData.value = dataMantida;
+  itensRascunho = [];
+  lancamentoEditandoId = null;
+  document.getElementById("tituloFormEntrada").textContent = "Nova Entrada (Tipo: Pedido)";
+  document.getElementById("btnSubmitEntrada").textContent = "+ Registrar Entrada (Pedido)";
+  document.getElementById("btnCancelarEdicaoLancamento").classList.add("hidden");
+  document.getElementById("bannerEditandoEntrada").classList.add("hidden");
+  limparCamposItemInput(true);
+  renderizarItensRascunho();
+}
+
+function resetarFormularioSaida(dataMantida) {
+  document.getElementById("formSaida").reset();
+  elSaidaData.value = dataMantida;
+  lancamentoEditandoId = null;
+  document.getElementById("tituloFormSaida").textContent = "Nova Saída (Despesa)";
+  document.getElementById("btnSubmitSaida").textContent = "- Registrar Despesa";
+  document.getElementById("btnCancelarEdicaoSaida").classList.add("hidden");
+  document.getElementById("bannerEditandoSaida").classList.add("hidden");
+}
+
+// Ações em lançamentos
+function editarLancamento(id) {
+  const item = lancamentos.find((i) => i.id === id);
+  if (!item) return;
+
+  lancamentoEditandoId = item.id;
+
+  if (item.tipo === "pedido") {
+    ativarAba("entrada");
+    elEntradaData.value = item.data || dataHojeISO;
+    elEntradaEmpresa.value = item.empresa || "";
+    elEntradaPedidoRef.value = item.pedidoRef && item.pedidoRef !== "Pedido" ? item.pedidoRef : "";
+
+    itensRascunho = Array.isArray(item.itens)
+      ? item.itens.map((it) => {
+          const qtd = Number(it.qtd);
+          const preco = arredondarMoeda(it.preco);
+          return {
+            nome: it.nome,
+            qtd,
+            preco,
+            subtotal: arredondarMoeda(qtd * preco)
+          };
+        })
+      : [];
+
+    document.getElementById("tituloFormEntrada").textContent = "Editando Entrada (Pedido)";
+    document.getElementById("btnSubmitEntrada").textContent = "Salvar Alterações do Pedido";
+    document.getElementById("btnCancelarEdicaoLancamento").classList.remove("hidden");
+    document.getElementById("bannerEditandoEntrada").classList.remove("hidden");
+    limparCamposItemInput(true);
+    renderizarItensRascunho();
+  } else {
+    ativarAba("saida");
+    elSaidaData.value = item.data || dataHojeISO;
+    elSaidaDescricao.value = item.titulo || "";
+    elSaidaCategoria.value = item.detalhe && item.detalhe !== "Despesa" ? item.detalhe : "";
+    elSaidaValor.value = Number(item.valor || 0).toFixed(2);
+
+    document.getElementById("tituloFormSaida").textContent = "Editando Saída (Despesa)";
+    document.getElementById("btnSubmitSaida").textContent = "Salvar Alterações da Despesa";
+    document.getElementById("btnCancelarEdicaoSaida").classList.remove("hidden");
+    document.getElementById("bannerEditandoSaida").classList.remove("hidden");
+  }
+}
+
+async function excluirLancamento(id) {
+  const item = lancamentos.find((i) => i.id === id);
+  if (!item) return;
+
+  const desc = item.tipo === "pedido"
+    ? `o pedido de "${item.empresa}" (${formatarMoeda(item.valor)})`
+    : `a despesa "${item.titulo}" (${formatarMoeda(item.valor)})`;
+
+  if (!confirm(`Deseja realmente excluir ${desc}?`)) return;
+
+  const ok = await executarOperacaoSupabase(() => deletarLancamentoNuvem(id), "excluir lançamento");
+  if (!ok) return;
+
+  if (lancamentoEditandoId === id) {
+    resetarFormularioEntrada(elEntradaData.value || dataHojeISO);
+    resetarFormularioSaida(elSaidaData.value || dataHojeISO);
+  }
+
+  lancamentos = lancamentos.filter((i) => i.id !== id);
+  renderizarSugestoesHortalicas();
+  renderizarTudo();
+  mostrarToast("Lançamento excluído do Supabase.");
+}
+
+// Modais de Nota e Fechamento
+function mostrarPayloadNoModal(payload) {
+  notaAtualPayload = payload;
+  document.getElementById("modalNotaTitulo").textContent = payload.titulo;
+  document.getElementById("conteudoNotaTexto").textContent = payload.texto;
+
+  const btnShare = document.getElementById("btnCompartilharNota");
+  btnShare.classList.toggle("hidden", typeof navigator.share !== "function");
+
+  abrirModal(elModalNota);
+}
+
+function abrirNotaPedido(id) {
+  const item = lancamentos.find((i) => i.id === id && i.tipo === "pedido");
+  if (!item) return;
+
+  mostrarPayloadNoModal({
+    titulo: `Resumo do Pedido — ${item.empresa || "Cliente"}`,
+    texto: gerarTextoNotaPedido(item),
+    arquivoNome: `nota-pedido-${slugifyArquivo(item.empresa, "cliente")}-${item.data || "data"}.txt`
+  });
+}
+
+function abrirFechamentoEmpresa(empresaNome) {
+  const itensMes = obterLancamentosDoMes();
+  const listaEmp = obterFechamentosPorEmpresaMes(itensMes, empresasSalvas);
+  const dadosEmp = listaEmp.find(
+    (e) => e.empresa.toLowerCase() === String(empresaNome || "").toLowerCase()
+  );
+  if (!dadosEmp) return;
+
+  const mesRef = elMonth.value || mesAtual;
+  mostrarPayloadNoModal({
+    titulo: `Fechamento do Mês — ${dadosEmp.empresa}`,
+    texto: gerarTextoFechamentoEmpresa(dadosEmp.empresa, mesRef, dadosEmp),
+    arquivoNome: `fechamento-${slugifyArquivo(dadosEmp.empresa, "empresa")}-${mesRef}.txt`
+  });
+}
+
+function abrirModalResumoFechamentoMes() {
+  const mesRef = elMonth.value || mesAtual;
+  const itensMes = obterLancamentosDoMes();
+  mostrarPayloadNoModal({
+    titulo: `Resumo do Fechamento — ${formatarMesBR(mesRef)}`,
+    texto: gerarTextoResumoFechamentoMes(mesRef, itensMes, empresasSalvas),
+    arquivoNome: `resumo-fechamento-${mesRef}.txt`
+  });
+}
+
+// Consultas e renderização
+function obterLancamentosDoMes() {
+  const mesSel = elMonth.value || mesAtual;
+  return lancamentos
+    .filter((item) => item.data.startsWith(mesSel))
+    .sort((a, b) => b.data.localeCompare(a.data));
+}
+
+function correspondeBusca(item, termoNormalizado) {
+  if (!termoNormalizado) return true;
+  if (item.tipo === "pedido") {
+    const itensTexto = Array.isArray(item.itens)
+      ? item.itens.map((it) => it.nome).join(" ")
+      : "";
+    const alvo = normalizarTexto(
+      `${item.empresa || ""} ${item.pedidoRef || ""} ${itensTexto} ${formatarDataBR(item.data)}`
+    );
+    return alvo.includes(termoNormalizado);
+  }
+  const alvo = normalizarTexto(
+    `${item.titulo || ""} ${item.detalhe || ""} ${formatarDataBR(item.data)}`
+  );
+  return alvo.includes(termoNormalizado);
+}
+
+function criarLinhaHTML(item) {
+  const isPedido = item.tipo === "pedido";
+  const badgeClass = isPedido ? "badge-pedido" : "badge-despesa";
+  const badgeTexto = isPedido ? "Entrada • Pedido" : "Saída • Despesa";
+  const valorClass = isPedido ? "val-income" : "val-expense";
+  const sinal = isPedido ? "+" : "-";
+
+  if (isPedido) {
+    const lista = Array.isArray(item.itens) ? item.itens : [];
+    const itensHTML = lista
+      .map(
+        (it) =>
+          `<span class="item-bullet">• <strong>${escaparHTML(it.nome)}</strong>: ${formatarMacos(it.qtd)} × ${formatarMoeda(it.preco)} = <strong>${formatarMoeda(it.subtotal)}</strong></span>`
+      )
+      .join("");
+
+    return `
+      <tr>
+        <td data-label="Data">${formatarDataBR(item.data)}</td>
+        <td data-label="Tipo"><span class="badge ${badgeClass}">${badgeTexto}</span></td>
+        <td data-label="Empresa">
+          <div>
+            <strong>${escaparHTML(item.empresa || "")}</strong>
+            <span class="sub-detail">Ref.: ${escaparHTML(item.pedidoRef || "Pedido")} • ${formatarMacos(item.totalMacos || 0)}</span>
+          </div>
+        </td>
+        <td data-label="Itens" class="cell-block">${itensHTML}</td>
+        <td data-label="Estimativa" class="${valorClass}">
+          <div>
+            ${sinal} ${formatarMoeda(item.valor)}
+            <span class="sub-detail">Estimativa da venda</span>
+          </div>
+        </td>
+        <td class="cell-actions">
+          <div class="row-actions">
+            <button type="button" class="btn-note-sm" data-action="nota-pedido" data-id="${escaparHTML(item.id)}">Nota / Resumo</button>
+            <button type="button" class="btn-edit-sm" data-action="editar-lancamento" data-id="${escaparHTML(item.id)}">Editar</button>
+            <button type="button" class="btn-danger-sm" data-action="excluir-lancamento" data-id="${escaparHTML(item.id)}">Excluir</button>
+          </div>
+        </td>
+      </tr>
+    `;
+  }
+
+  return `
+    <tr>
+      <td data-label="Data">${formatarDataBR(item.data)}</td>
+      <td data-label="Tipo"><span class="badge ${badgeClass}">${badgeTexto}</span></td>
+      <td data-label="Descrição"><strong>${escaparHTML(item.titulo || "")}</strong></td>
+      <td data-label="Categoria">${escaparHTML(item.detalhe || "Despesa")}</td>
+      <td data-label="Valor" class="${valorClass}">${sinal} ${formatarMoeda(item.valor)}</td>
+      <td class="cell-actions">
+        <div class="row-actions">
+          <button type="button" class="btn-edit-sm" data-action="editar-lancamento" data-id="${escaparHTML(item.id)}">Editar</button>
+          <button type="button" class="btn-danger-sm" data-action="excluir-lancamento" data-id="${escaparHTML(item.id)}">Excluir</button>
+        </div>
+      </td>
+    </tr>
+  `;
+}
+
+function renderizarBadgesMes(qtd) {
+  document.getElementById("badgeTotalLancamentos").textContent = String(qtd);
+  const mobileBadge = document.getElementById("mobileBadgeLancamentos");
+  mobileBadge.textContent = qtd > 99 ? "99+" : String(qtd);
+  mobileBadge.classList.toggle("hidden", qtd === 0);
+}
+
+function renderizarLancamentosMes(itensMes) {
+  const mesFormatado = formatarMesBR(elMonth.value || mesAtual);
+  document.getElementById("labelMesLancamentos").textContent = mesFormatado;
+
+  const termo = normalizarTexto(termoBusca);
+  const filtrados = itensMes.filter((item) => {
+    if (filtroLancamentosMes !== "todos" && item.tipo !== filtroLancamentosMes) {
+      return false;
+    }
+    return correspondeBusca(item, termo);
+  });
+
+  document.getElementById("contadorLancamentos").textContent =
+    `${filtrados.length} ${filtrados.length === 1 ? "registro" : "registros"}`;
+
+  const tbody = document.getElementById("tabelaLancamentosMes");
+  if (filtrados.length === 0) {
+    const msg = itensMes.length === 0
+      ? "Nenhum lançamento neste mês ainda."
+      : "Nenhum lançamento encontrado para a busca ou filtro atual.";
+    tbody.innerHTML = `<tr class="empty-row"><td colspan="6" class="empty-state">${msg}</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = filtrados.map(criarLinhaHTML).join("");
+}
+
+function renderizarResumo(itensMes) {
+  const pedidos = itensMes.filter((i) => i.tipo === "pedido");
+  const despesas = itensMes.filter((i) => i.tipo === "despesa");
+
+  const entradas = arredondarMoeda(
+    pedidos.reduce((acc, i) => acc + Number(i.valor || 0), 0)
+  );
+  const totalDespesas = arredondarMoeda(
+    despesas.reduce((acc, i) => acc + Number(i.valor || 0), 0)
+  );
+  const saldo = arredondarMoeda(entradas - totalDespesas);
+  const totalMacos = pedidos.reduce((acc, i) => acc + Number(i.totalMacos || 0), 0);
+  const ticketMedio = pedidos.length > 0 ? entradas / pedidos.length : 0;
+
+  document.getElementById("totalEntradas").textContent = formatarMoeda(entradas);
+  document.getElementById("metaEntradas").textContent =
+    `${pedidos.length} ${pedidos.length === 1 ? "pedido no mês" : "pedidos no mês"}`;
+
+  document.getElementById("totalDespesas").textContent = formatarMoeda(totalDespesas);
+  document.getElementById("metaDespesas").textContent =
+    `${despesas.length} ${despesas.length === 1 ? "despesa no mês" : "despesas no mês"}`;
+
+  const elSaldo = document.getElementById("saldoFinal");
+  elSaldo.textContent = formatarMoeda(saldo);
+  elSaldo.classList.remove("positive", "negative");
+  if (saldo > 0) elSaldo.classList.add("positive");
+  else if (saldo < 0) elSaldo.classList.add("negative");
+
+  const margem = entradas > 0 ? Math.round((saldo / entradas) * 100) : 0;
+  document.getElementById("metaMargem").textContent =
+    entradas > 0 ? `Margem estimada: ${margem}%` : "Resultado líquido";
+
+  document.getElementById("totalMacosMes").textContent = String(totalMacos);
+  document.getElementById("metaTicketMedio").textContent =
+    `Ticket médio: ${formatarMoeda(ticketMedio)}`;
+
+  // Barra visual Entradas vs Despesas
+  document.getElementById("labelMesFluxo").textContent = formatarMesBR(elMonth.value || mesAtual);
+  const somaTotal = entradas + totalDespesas;
+  const pctEnt = somaTotal > 0 ? Math.round((entradas / somaTotal) * 100) : 0;
+  const pctDesp = somaTotal > 0 ? 100 - pctEnt : 0;
+
+  document.getElementById("barraProporcaoEntradas").style.width = `${pctEnt}%`;
+  document.getElementById("barraProporcaoDespesas").style.width = `${pctDesp}%`;
+  document.getElementById("pctEntradas").textContent = `${pctEnt}%`;
+  document.getElementById("pctDespesas").textContent = `${pctDesp}%`;
+}
+
+function renderizarFechamentoEmpresas(itensMes) {
+  const tbody = document.getElementById("tabelaFechamentoEmpresas");
+  const grafico = document.getElementById("graficoEmpresas");
+  const lista = obterFechamentosPorEmpresaMes(itensMes, empresasSalvas);
+
+  document.getElementById("contadorEmpresasFechamento").textContent =
+    `${lista.length} ${lista.length === 1 ? "empresa" : "empresas"}`;
+
+  // Ranking visual apenas para empresas com vendas no mês
+  const comVendas = lista
+    .filter((e) => e.totalEstimado > 0)
+    .sort((a, b) => b.totalEstimado - a.totalEstimado);
+
+  if (comVendas.length > 0) {
+    const maior = comVendas[0].totalEstimado;
+    grafico.classList.remove("hidden");
+    grafico.innerHTML = comVendas
+      .map((emp) => {
+        const pct = Math.max(4, Math.round((emp.totalEstimado / maior) * 100));
+        return `
+          <div class="chart-row">
+            <span class="chart-label">${escaparHTML(emp.empresa)} (${formatarMacos(emp.totalMacos)})</span>
+            <span class="chart-value">${formatarMoeda(emp.totalEstimado)}</span>
+            <div class="chart-track"><div class="chart-fill" style="width: ${pct}%;"></div></div>
+          </div>
+        `;
+      })
+      .join("");
+  } else {
+    grafico.classList.add("hidden");
+    grafico.innerHTML = "";
+  }
+
+  if (lista.length === 0) {
+    tbody.innerHTML = `<tr class="empty-row"><td colspan="5" class="empty-state">Nenhuma empresa salva ou pedido registrado neste mês.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = lista
+    .map(
+      (emp) => `
+      <tr>
+        <td data-label="Empresa"><strong>${escaparHTML(emp.empresa)}</strong></td>
+        <td data-label="Pedidos">${emp.qtdPedidos} ${emp.qtdPedidos === 1 ? "pedido" : "pedidos"}</td>
+        <td data-label="Maços">${formatarMacos(emp.totalMacos)}</td>
+        <td data-label="Estimado" class="val-income">${formatarMoeda(emp.totalEstimado)}</td>
+        <td class="cell-actions">
+          <button type="button" class="btn-note-sm" data-action="fechamento-empresa" data-empresa="${escaparHTML(emp.empresa)}">Fechamento / Enviar</button>
+        </td>
+      </tr>
+    `
+    )
+    .join("");
+}
+
+function renderizarFluxo(itensMes) {
+  renderizarResumo(itensMes);
+  document.getElementById("previaResumoFechamentoMes").textContent =
+    gerarTextoResumoFechamentoMes(elMonth.value || mesAtual, itensMes, empresasSalvas);
+  renderizarFechamentoEmpresas(itensMes);
+
+  const filtrados =
+    filtroFluxo === "todos"
+      ? itensMes
+      : itensMes.filter((item) => item.tipo === filtroFluxo);
+
+  const tbody = document.getElementById("tabelaFluxo");
+  if (filtrados.length === 0) {
+    tbody.innerHTML = `<tr class="empty-row"><td colspan="6" class="empty-state">Nenhum registro encontrado para este filtro no mês selecionado.</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = filtrados.map(criarLinhaHTML).join("");
+}
+
+function renderizarTudo() {
+  const itensMes = obterLancamentosDoMes();
+  renderizarBadgesMes(itensMes.length);
+  renderizarLancamentosMes(itensMes);
+  renderizarFluxo(itensMes);
+}
+
+function atualizarEstatisticasModalConfig() {
+  const mesesSet = new Set(lancamentos.map((l) => l.data.slice(0, 7)));
+  document.getElementById("statTotalRegistros").textContent = String(lancamentos.length);
+  document.getElementById("statTotalEmpresas").textContent = String(empresasSalvas.length);
+  document.getElementById("statTotalMeses").textContent = String(mesesSet.size);
+  document.getElementById("inputPrecoPadrao").value = config.precoPadraoMaco.toFixed(2);
+}
+
+// Eventos globais e delegação segura (sem inline onclick)
+document.addEventListener("click", (e) => {
+  const target = e.target.closest("[data-action]");
+  if (!target) return;
+
+  const action = target.dataset.action;
+
+  if (action === "selecionar-empresa") {
+    const emp = empresasSalvas[Number(target.dataset.index)];
+    if (emp) {
+      elEntradaEmpresa.value = emp;
+      elEntradaEmpresa.focus();
+    }
+    return;
+  }
+
+  if (action === "remover-empresa") {
+    const emp = empresasSalvas[Number(target.dataset.index)];
+    if (emp && confirm(`Remover "${emp}" da lista de empresas salvas?`)) {
+      removerEmpresaSalva(emp);
+    }
+    return;
+  }
+
+  if (action === "editar-item-rascunho") {
+    const idx = Number(target.dataset.index);
+    const item = itensRascunho[idx];
+    if (!item) return;
+    itemRascunhoEditIndex = idx;
+    elItemNome.value = item.nome;
+    elItemQtd.value = item.qtd;
+    elItemPreco.value = Number(item.preco).toFixed(2);
+    atualizarPreviewItem();
+    document.getElementById("btnSalvarItemRascunho").textContent = "Salvar item";
+    document.getElementById("btnCancelarItemEdit").classList.remove("hidden");
+    elItemNome.focus();
+    return;
+  }
+
+  if (action === "excluir-item-rascunho") {
+    const idx = Number(target.dataset.index);
+    itensRascunho.splice(idx, 1);
+    if (itemRascunhoEditIndex === idx) {
+      limparCamposItemInput(true);
+    } else if (itemRascunhoEditIndex !== null && itemRascunhoEditIndex > idx) {
+      itemRascunhoEditIndex -= 1;
+    }
+    renderizarItensRascunho();
+    mostrarToast("Item removido da estimativa.");
+    return;
+  }
+
+  if (action === "nota-pedido") {
+    abrirNotaPedido(target.dataset.id);
+    return;
+  }
+
+  if (action === "editar-lancamento") {
+    editarLancamento(target.dataset.id);
+    return;
+  }
+
+  if (action === "excluir-lancamento") {
+    excluirLancamento(target.dataset.id);
+    return;
+  }
+
+  if (action === "fechamento-empresa") {
+    abrirFechamentoEmpresa(target.dataset.empresa);
+  }
+});
+
+// Navegação entre abas (desktop + mobile)
+document.querySelectorAll(".tab-btn, .bottom-nav-btn").forEach((btn) => {
+  btn.addEventListener("click", () => ativarAba(btn.dataset.tab));
+});
+
+// Mudança de mês
+elMonth.addEventListener("change", () => {
+  if (elMonth.value) {
+    const novaData = ajustarDataParaMes(elMonth.value, new Date().getDate());
+    elEntradaData.value = novaData;
+    elSaidaData.value = novaData;
+  }
+  renderizarTudo();
+});
+
+// Empresa salvar
+document.getElementById("btnSalvarEmpresa").addEventListener("click", () => {
+  adicionarEmpresaSalva(elEntradaEmpresa.value, false);
+});
+
+// Itens rascunho
+[elItemQtd, elItemPreco].forEach((inp) => inp.addEventListener("input", atualizarPreviewItem));
+[elItemNome, elItemQtd, elItemPreco].forEach((inp) => {
+  inp.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      adicionarOuAtualizarItemRascunho();
+    }
+  });
+});
+
+document.getElementById("btnSalvarItemRascunho").addEventListener("click", adicionarOuAtualizarItemRascunho);
+
+document.getElementById("btnCancelarItemEdit").addEventListener("click", () => {
+  limparCamposItemInput(true);
+});
+
+document.getElementById("btnLimparEstimativa").addEventListener("click", () => {
+  if (itensRascunho.length === 0) {
+    mostrarToast("A estimativa já está zerada.");
+    return;
+  }
+  if (confirm("Excluir todos os itens da estimativa atual?")) {
+    itensRascunho = [];
+    limparCamposItemInput(true);
+    renderizarItensRascunho();
+    mostrarToast("Itens da estimativa excluídos.");
+  }
+});
+
+// Cancelar edição
+[
+  "btnCancelarEdicaoLancamento",
+  "btnCancelarEdicaoTopoEntrada"
+].forEach((id) => {
+  document.getElementById(id).addEventListener("click", () => {
+    resetarFormularioEntrada(elEntradaData.value || dataHojeISO);
+    mostrarToast("Edição cancelada.");
+  });
+});
+
+[
+  "btnCancelarEdicaoSaida",
+  "btnCancelarEdicaoTopoSaida"
+].forEach((id) => {
+  document.getElementById(id).addEventListener("click", () => {
+    resetarFormularioSaida(elSaidaData.value || dataHojeISO);
+    mostrarToast("Edição cancelada.");
+  });
+});
+
+// Submit Entrada (Pedido)
+document.getElementById("formEntrada").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const data = elEntradaData.value;
+  const empresa = elEntradaEmpresa.value.trim();
+  const pedidoRef = elEntradaPedidoRef.value.trim();
+
+  const nomeAtual = elItemNome.value.trim();
+  const qtdAtual = parseFloat(elItemQtd.value) || 0;
+  const precoAtual = arredondarMoeda(parseFloat(elItemPreco.value) || 0);
+  if (nomeAtual && qtdAtual > 0 && precoAtual > 0) {
+    const itemAtual = {
+      nome: nomeAtual,
+      qtd: qtdAtual,
+      preco: precoAtual,
+      subtotal: arredondarMoeda(qtdAtual * precoAtual)
+    };
+    if (itemRascunhoEditIndex !== null && itensRascunho[itemRascunhoEditIndex]) {
+      itensRascunho[itemRascunhoEditIndex] = itemAtual;
+    } else {
+      itensRascunho.push(itemAtual);
+    }
+  }
+
+  const { totalMacos, totalEstimado } = calcularEstimativaPedido();
+
+  if (!data || !empresa || itensRascunho.length === 0) {
+    mostrarToast("Preencha a empresa e lance ao menos um item no pedido.");
+    return;
+  }
+
+  const btnSubmit = document.getElementById("btnSubmitEntrada");
+  const textoOriginal = btnSubmit.textContent;
+  btnSubmit.disabled = true;
+  btnSubmit.textContent = "Salvando no Supabase...";
+
+  try {
+    const registroPedido = {
+      id: lancamentoEditandoId || gerarId(),
+      tipo: "pedido",
+      data,
+      empresa,
+      pedidoRef: pedidoRef || "Pedido",
+      itens: itensRascunho.map((i) => ({ ...i })),
+      totalMacos,
+      valor: totalEstimado
+    };
+
+    const ok = await executarOperacaoSupabase(
+      () => upsertLancamentoNuvem(registroPedido),
+      "salvar pedido"
+    );
+    if (!ok) return;
+
+    await adicionarEmpresaSalva(empresa, true);
+
+    if (lancamentoEditandoId) {
+      lancamentos = lancamentos.map((item) => (item.id === lancamentoEditandoId ? registroPedido : item));
+      mostrarToast("Pedido atualizado no Supabase!");
+    } else {
+      lancamentos.push(registroPedido);
+      mostrarToast("Pedido salvo no Supabase!");
+    }
+
+    renderizarSugestoesHortalicas();
+    elMonth.value = data.slice(0, 7);
+    resetarFormularioEntrada(data);
+    ativarAba("lancamentos-mes");
+  } finally {
+    btnSubmit.disabled = false;
+    if (lancamentoEditandoId) {
+      btnSubmit.textContent = "Salvar Alterações do Pedido";
+    } else {
+      btnSubmit.textContent = textoOriginal.includes("Salvando") ? "+ Registrar Entrada (Pedido)" : textoOriginal;
+    }
+  }
+});
+
+// Submit Saída (Despesa)
+document.getElementById("formSaida").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const data = elSaidaData.value;
+  const descricao = elSaidaDescricao.value.trim();
+  const categoria = elSaidaCategoria.value.trim();
+  const valor = arredondarMoeda(parseFloat(elSaidaValor.value));
+
+  if (!data || !descricao || !Number.isFinite(valor) || valor <= 0) {
+    mostrarToast("Preencha a descrição e um valor maior que zero.");
+    return;
+  }
+
+  const btnSubmit = document.getElementById("btnSubmitSaida");
+  const textoOriginal = btnSubmit.textContent;
+  btnSubmit.disabled = true;
+  btnSubmit.textContent = "Salvando no Supabase...";
+
+  try {
+    const registroDespesa = {
+      id: lancamentoEditandoId || gerarId(),
+      tipo: "despesa",
+      data,
+      titulo: descricao,
+      detalhe: categoria || "Despesa",
+      valor
+    };
+
+    const ok = await executarOperacaoSupabase(
+      () => upsertLancamentoNuvem(registroDespesa),
+      "salvar despesa"
+    );
+    if (!ok) return;
+
+    if (lancamentoEditandoId) {
+      lancamentos = lancamentos.map((item) => (item.id === lancamentoEditandoId ? registroDespesa : item));
+      mostrarToast("Despesa atualizada no Supabase!");
+    } else {
+      lancamentos.push(registroDespesa);
+      mostrarToast("Despesa salva no Supabase!");
+    }
+
+    elMonth.value = data.slice(0, 7);
+    resetarFormularioSaida(data);
+    ativarAba("lancamentos-mes");
+  } finally {
+    btnSubmit.disabled = false;
+    if (lancamentoEditandoId) {
+      btnSubmit.textContent = "Salvar Alterações da Despesa";
+    } else {
+      btnSubmit.textContent = textoOriginal.includes("Salvando") ? "- Registrar Despesa" : textoOriginal;
+    }
+  }
+});
+
+// Busca e filtros
+elBuscaLancamentos.addEventListener("input", () => {
+  termoBusca = elBuscaLancamentos.value;
+  renderizarLancamentosMes(obterLancamentosDoMes());
+});
+
+document.querySelectorAll("[data-filter-mes]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("[data-filter-mes]").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    filtroLancamentosMes = btn.dataset.filterMes;
+    renderizarLancamentosMes(obterLancamentosDoMes());
+  });
+});
+
+document.querySelectorAll("[data-filter]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("[data-filter]").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    filtroFluxo = btn.dataset.filter;
+    renderizarFluxo(obterLancamentosDoMes());
+  });
+});
+
+// Ações do Resumo Mensal
+document.getElementById("btnSalvarResumoFechamentoTXT").addEventListener("click", () => {
+  const mesRef = elMonth.value || mesAtual;
+  const texto = gerarTextoResumoFechamentoMes(mesRef, obterLancamentosDoMes(), empresasSalvas);
+  dispararDownloadArquivo(`resumo-fechamento-${mesRef}.txt`, texto, "text/plain;charset=utf-8;");
+  mostrarToast(`Resumo de ${formatarMesBR(mesRef)} salvo (.TXT)!`);
+});
+
+document.getElementById("btnWhatsResumoFechamento").addEventListener("click", () => {
+  const mesRef = elMonth.value || mesAtual;
+  const texto = gerarTextoResumoFechamentoMes(mesRef, obterLancamentosDoMes(), empresasSalvas);
+  abrirWhatsAppComTexto(texto);
+});
+
+document.getElementById("btnCopiarResumoFechamento").addEventListener("click", async () => {
+  const mesRef = elMonth.value || mesAtual;
+  const texto = gerarTextoResumoFechamentoMes(mesRef, obterLancamentosDoMes(), empresasSalvas);
+  const ok = await copiarTextoSeguro(texto);
+  mostrarToast(ok ? "Resumo do fechamento copiado!" : "Não foi possível copiar.");
+});
+
+document.getElementById("btnAbrirModalResumoFechamento").addEventListener("click", abrirModalResumoFechamentoMes);
+
+// Exportar CSV e Limpar Mês
+document.getElementById("btnExportarCSV").addEventListener("click", () => {
+  const itensMes = obterLancamentosDoMes();
+  if (itensMes.length === 0) {
+    mostrarToast("Não há dados no mês para exportar.");
+    return;
+  }
+  const csvContent = gerarCSVDoMes(itensMes);
+  dispararDownloadArquivo(`fluxo-hortalicas-${elMonth.value}.csv`, csvContent, "text/csv;charset=utf-8;");
+  mostrarToast("Arquivo CSV exportado!");
+});
+
+document.getElementById("btnLimparMes").addEventListener("click", async () => {
+  const mesSel = elMonth.value || mesAtual;
+  const qtd = lancamentos.filter((i) => i.data.startsWith(mesSel)).length;
+  if (qtd === 0) {
+    mostrarToast("Este mês já está vazio.");
+    return;
+  }
+  if (!confirm(`Deseja realmente apagar todos os ${qtd} lançamento(s) de ${formatarMesBR(mesSel)} no Supabase?`)) {
+    return;
+  }
+  const ok = await executarOperacaoSupabase(() => deletarLancamentosMesNuvem(mesSel), "limpar mês");
+  if (!ok) return;
+
+  lancamentos = lancamentos.filter((i) => !i.data.startsWith(mesSel));
+  renderizarSugestoesHortalicas();
+  renderizarTudo();
+  mostrarToast("Lançamentos do mês removidos do Supabase.");
+});
+
+// Modal de Nota / Fechamento
+document.getElementById("btnFecharModalNota").addEventListener("click", () => {
+  fecharModal(elModalNota);
+  notaAtualPayload = null;
+});
+
+elModalNota.addEventListener("click", (e) => {
+  if (e.target === elModalNota) {
+    fecharModal(elModalNota);
+    notaAtualPayload = null;
+  }
+});
+
+document.getElementById("btnWhatsNota").addEventListener("click", () => {
+  if (!notaAtualPayload) return;
+  abrirWhatsAppComTexto(notaAtualPayload.texto);
+});
+
+document.getElementById("btnCopiarNota").addEventListener("click", async () => {
+  if (!notaAtualPayload) return;
+  const ok = await copiarTextoSeguro(notaAtualPayload.texto);
+  mostrarToast(ok ? "Resumo copiado para área de transferência!" : "Não foi possível copiar.");
+});
+
+document.getElementById("btnCompartilharNota").addEventListener("click", async () => {
+  if (!notaAtualPayload || typeof navigator.share !== "function") return;
+  try {
+    await navigator.share({
+      title: notaAtualPayload.titulo,
+      text: notaAtualPayload.texto
+    });
+  } catch (err) {
+    if (err && err.name !== "AbortError") {
+      mostrarToast("Não foi possível compartilhar agora.");
+    }
+  }
+});
+
+document.getElementById("btnBaixarNotaTXT").addEventListener("click", () => {
+  if (!notaAtualPayload) return;
+  dispararDownloadArquivo(
+    notaAtualPayload.arquivoNome || "resumo.txt",
+    notaAtualPayload.texto,
+    "text/plain;charset=utf-8;"
+  );
+  mostrarToast("Resumo (.TXT) salvo!");
+});
+
+document.getElementById("btnImprimirNota").addEventListener("click", () => {
+  if (!notaAtualPayload) return;
+  window.print();
+});
+
+// Modal Backup & Configurações
+document.getElementById("btnAbrirConfig").addEventListener("click", () => {
+  atualizarEstatisticasModalConfig();
+  abrirModal(elModalConfig);
+});
+
+document.getElementById("btnFecharModalConfig").addEventListener("click", () => fecharModal(elModalConfig));
+elModalConfig.addEventListener("click", (e) => {
+  if (e.target === elModalConfig) fecharModal(elModalConfig);
+});
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") {
+    if (elModalNota.classList.contains("open")) {
+      fecharModal(elModalNota);
+      notaAtualPayload = null;
+    }
+    if (elModalConfig.classList.contains("open")) {
+      fecharModal(elModalConfig);
+    }
+  }
+});
+
+// Controles da Nuvem (Supabase direto — única fonte de dados)
+document.getElementById("btnSincronizarAgora").addEventListener("click", () => {
+  sincronizarDaNuvem(false);
+});
+
+document.getElementById("btnSalvarPrecoPadrao").addEventListener("click", async () => {
+  const valor = arredondarMoeda(parseFloat(document.getElementById("inputPrecoPadrao").value));
+  if (!Number.isFinite(valor) || valor <= 0) {
+    mostrarToast("Informe um preço padrão maior que zero.");
+    return;
+  }
+  const novaConfig = { precoPadraoMaco: valor };
+  const ok = await executarOperacaoSupabase(() => salvarConfiguracoesNuvem(novaConfig), "salvar preço padrão");
+  if (!ok) return;
+
+  config = novaConfig;
+  if (itemRascunhoEditIndex === null) {
+    elItemPreco.value = config.precoPadraoMaco.toFixed(2);
+    atualizarPreviewItem();
+  }
+  mostrarToast(`Preço padrão salvo no Supabase: ${formatarMoeda(config.precoPadraoMaco)}!`);
+});
+
+document.getElementById("btnExportarBackupJSON").addEventListener("click", () => {
+  const payload = criarPayloadBackup({ lancamentos, empresasSalvas, config });
+  const json = JSON.stringify(payload, null, 2);
+  dispararDownloadArquivo(
+    `backup-fluxo-hortalicas-${obterDataHojeLocalISO()}.json`,
+    json,
+    "application/json;charset=utf-8;"
+  );
+  mostrarToast("Backup (.JSON) baixado com sucesso!");
+});
+
+const elInputArquivoBackup = document.getElementById("inputArquivoBackup");
+document.getElementById("btnImportarBackupJSON").addEventListener("click", () => {
+  elInputArquivoBackup.value = "";
+  elInputArquivoBackup.click();
+});
+
+elInputArquivoBackup.addEventListener("change", async (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+
+  try {
+    const texto = await file.text();
+    const parsed = JSON.parse(texto);
+    const importado = interpretarPayloadBackup(parsed);
+
+    const substituir = confirm(
+      `Backup encontrado: ${importado.lancamentos.length} lançamento(s) e ${importado.empresasSalvas.length} empresa(s).\n\nClique em OK para MESCLAR com os dados atuais (recomendado).\nClique em Cancelar se quiser cancelar a importação.`
+    );
+    if (!substituir) return;
+
+    const ok = await executarOperacaoSupabase(
+      () =>
+        enviarDadosLocaisParaNuvem({
+          lancamentos: importado.lancamentos,
+          empresasSalvas: importado.empresasSalvas,
+          config: importado.config || config
+        }),
+      "restaurar backup"
+    );
+    if (!ok) return;
+
+    await sincronizarDaNuvem(true);
+    mostrarToast("Backup importado e salvo no Supabase!");
+  } catch (err) {
+    mostrarToast(`Erro ao restaurar backup: ${err.message || "arquivo inválido"}`);
+  }
+});
+
+document.getElementById("btnApagarTodosDados").addEventListener("click", async () => {
+  if (lancamentos.length === 0) {
+    mostrarToast("Não há lançamentos para apagar.");
+    return;
+  }
+  const ok1 = confirm(`Atenção! Isso vai apagar TODOS os ${lancamentos.length} lançamentos salvos no Supabase de todos os meses.`);
+  if (!ok1) return;
+  const ok2 = confirm("Tem certeza absoluta? Esta ação não pode ser desfeita sem um backup.");
+  if (!ok2) return;
+
+  const ok = await executarOperacaoSupabase(() => deletarTodosLancamentosNuvem(), "apagar lançamentos");
+  if (!ok) return;
+
+  lancamentos = [];
+  resetarFormularioEntrada(elEntradaData.value || dataHojeISO);
+  resetarFormularioSaida(elSaidaData.value || dataHojeISO);
+  renderizarSugestoesHortalicas();
+  renderizarTudo();
+  atualizarEstatisticasModalConfig();
+  mostrarToast("Todos os lançamentos foram apagados do Supabase.");
+});
+
+// Status Online/Offline
+window.addEventListener("online", atualizarStatusConexao);
+window.addEventListener("offline", atualizarStatusConexao);
+
+// Prompt de instalação PWA
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  elBtnInstalarApp.classList.remove("hidden");
+});
+
+window.addEventListener("appinstalled", () => {
+  deferredInstallPrompt = null;
+  elBtnInstalarApp.classList.add("hidden");
+  mostrarToast("Aplicativo instalado com sucesso!");
+});
+
+elBtnInstalarApp.addEventListener("click", async () => {
+  if (!deferredInstallPrompt) return;
+  deferredInstallPrompt.prompt();
+  const { outcome } = await deferredInstallPrompt.userChoice;
+  if (outcome === "accepted") {
+    elBtnInstalarApp.classList.add("hidden");
+  }
+  deferredInstallPrompt = null;
+});
+
+// Registro do Service Worker (desativado apenas no servidor de dev do Vite para não atrapalhar o hot reload)
+const isViteDev =
+  typeof import.meta !== "undefined" &&
+  Boolean(import.meta.env && import.meta.env.DEV);
+
+if (
+  !isViteDev &&
+  "serviceWorker" in navigator &&
+  (location.protocol === "https:" ||
+    location.hostname === "localhost" ||
+    location.hostname === "127.0.0.1")
+) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").catch(() => {
+      // Silencioso caso o ambiente não suporte SW
+    });
+  });
+}
+
+// Suporte a atalhos do manifesto (?aba=entrada|saida|lancamentos-mes|fluxo-mes)
+const params = new URLSearchParams(window.location.search);
+const abaInicial = params.get("aba");
+
+// Inicialização
+atualizarStatusConexao();
+renderizarEmpresasSalvas();
+renderizarSugestoesHortalicas();
+atualizarPreviewItem();
+renderizarItensRascunho();
+if (abaInicial) {
+  ativarAba(abaInicial);
+} else {
+  renderizarTudo();
+}
+
+// Inicialização da sincronização automática com Supabase (modo pessoal, sem login)
+atualizarUISupabase();
+if (isSupabaseConfigured && navigator.onLine) {
+  sincronizarDaNuvem(true);
+}

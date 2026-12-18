@@ -1,0 +1,2217 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Controle de Vendas de Hortaliças e Despesas</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --primary: #2563eb;
+      --income: #15803d;
+      --income-bg: #dcfce7;
+      --expense: #b91c1c;
+      --expense-bg: #fee2e2;
+      --border: #e5e7eb;
+      --radius: 10px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px 12px 48px;
+    }
+
+    @media (min-width: 640px) {
+      body {
+        padding: 24px 16px 48px;
+      }
+    }
+
+    .container {
+      max-width: 1080px;
+      margin: 0 auto;
+    }
+
+    header {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    @media (min-width: 720px) {
+      header {
+        flex-direction: row;
+        justify-content: space-between;
+        align-items: center;
+      }
+    }
+
+    header h1 {
+      font-size: 1.35rem;
+      font-weight: 700;
+      line-height: 1.25;
+    }
+
+    @media (min-width: 640px) {
+      header h1 {
+        font-size: 1.5rem;
+      }
+    }
+
+    header p {
+      color: var(--muted);
+      font-size: 0.88rem;
+      margin-top: 2px;
+    }
+
+    .month-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--card);
+      padding: 8px 12px;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+    }
+
+    @media (min-width: 720px) {
+      .month-bar {
+        justify-content: flex-start;
+      }
+    }
+
+    .month-bar label {
+      font-size: 0.85rem;
+      color: var(--muted);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .month-bar input[type="month"] {
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 0.9rem;
+      color: var(--text);
+      background: #fff;
+    }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+      margin-bottom: 20px;
+      border-bottom: 2px solid var(--border);
+      padding-bottom: 8px;
+    }
+
+    @media (min-width: 680px) {
+      .tabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+    }
+
+    .tab-btn {
+      background: var(--card);
+      border: 1px solid var(--border);
+      padding: 10px 14px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+      border-radius: 8px;
+      transition: all 0.15s ease;
+      text-align: center;
+    }
+
+    @media (min-width: 680px) {
+      .tab-btn {
+        background: transparent;
+        border: none;
+        padding: 10px 18px;
+        font-size: 0.95rem;
+      }
+    }
+
+    .tab-btn:hover {
+      background: #e5e7eb;
+      color: var(--text);
+    }
+
+    .tab-btn.active {
+      background: var(--primary);
+      color: #ffffff;
+    }
+
+    .tab-panel {
+      display: none;
+    }
+
+    .tab-panel.active {
+      display: block;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 18px;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+    }
+
+    @media (min-width: 640px) {
+      .card {
+        padding: 20px;
+        margin-bottom: 20px;
+      }
+    }
+
+    .card h2 {
+      font-size: 1.1rem;
+      margin-bottom: 14px;
+    }
+
+    .grid-2-top {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+
+    @media (min-width: 520px) {
+      .grid-2-top {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    .form-group {
+      margin-bottom: 14px;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-bottom: 6px;
+      color: var(--text);
+    }
+
+    .form-group input,
+    .form-group select {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.95rem;
+      color: var(--text);
+      background: #fff;
+    }
+
+    .form-group input:focus,
+    .form-group select:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+    }
+
+    .company-save-bar {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      margin-top: 6px;
+      flex-wrap: wrap;
+    }
+
+    .btn-save-company {
+      background: #f1f5f9;
+      color: #0f172a;
+      border: 1px solid #cbd5e1;
+      padding: 6px 11px;
+      border-radius: 6px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-save-company:hover {
+      background: #e2e8f0;
+    }
+
+    .saved-companies-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .company-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #eff6ff;
+      color: #1e40af;
+      border: 1px solid #bfdbfe;
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .company-chip:hover {
+      background: #dbeafe;
+    }
+
+    .company-chip-del {
+      background: transparent;
+      border: none;
+      color: #1e40af;
+      font-weight: 800;
+      cursor: pointer;
+      padding: 0 2px;
+      font-size: 0.8rem;
+    }
+
+    .company-chip-del:hover {
+      color: var(--expense);
+    }
+
+    .items-section {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 14px;
+    }
+
+    .items-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .items-title {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: #1e293b;
+    }
+
+    .item-composer {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      margin-bottom: 10px;
+    }
+
+    .item-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      align-items: end;
+    }
+
+    @media (min-width: 640px) {
+      .item-grid {
+        grid-template-columns: 2fr 1fr 1fr;
+      }
+    }
+
+    .item-field-nome {
+      grid-column: 1 / -1;
+    }
+
+    @media (min-width: 640px) {
+      .item-field-nome {
+        grid-column: auto;
+      }
+    }
+
+    .item-field label {
+      display: block;
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .item-field input {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 0.9rem;
+    }
+
+    .item-actions-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 10px;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .item-preview-text {
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .item-preview-val {
+      font-weight: 700;
+      color: var(--income);
+    }
+
+    .btn-add-item {
+      background: var(--primary);
+      color: #ffffff;
+      border: none;
+      padding: 8px 14px;
+      border-radius: 6px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-add-item:hover {
+      background: #1d4ed8;
+    }
+
+    .btn-cancel-edit-item {
+      background: #f3f4f6;
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .draft-items-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .draft-item-card {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .draft-item-info {
+      font-size: 0.85rem;
+    }
+
+    .draft-item-sub {
+      display: block;
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .draft-item-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .draft-item-total {
+      font-weight: 700;
+      color: var(--income);
+      font-size: 0.9rem;
+      margin-right: 4px;
+    }
+
+    .btn-edit-sm {
+      background: #eff6ff;
+      color: var(--primary);
+      border: 1px solid #bfdbfe;
+      padding: 5px 10px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .btn-edit-sm:hover {
+      background: #dbeafe;
+    }
+
+    .btn-note-sm {
+      background: #ecfdf5;
+      color: var(--income);
+      border: 1px solid #86efac;
+      padding: 5px 10px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .btn-note-sm:hover {
+      background: #dcfce7;
+    }
+
+    .btn-danger-sm {
+      background: transparent;
+      color: var(--expense);
+      border: 1px solid #fecaca;
+      padding: 5px 10px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .btn-danger-sm:hover {
+      background: var(--expense-bg);
+    }
+
+    .estimate-box {
+      background: #ecfdf5;
+      border: 1px solid #86efac;
+      border-radius: 8px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .estimate-label {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: #166534;
+    }
+
+    .estimate-sub {
+      display: block;
+      font-size: 0.78rem;
+      color: #15803d;
+      margin-top: 2px;
+    }
+
+    .estimate-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .estimate-value {
+      font-size: 1.2rem;
+      font-weight: 800;
+      color: var(--income);
+      white-space: nowrap;
+    }
+
+    @media (min-width: 640px) {
+      .estimate-value {
+        font-size: 1.3rem;
+      }
+    }
+
+    .btn-reset-estimate {
+      background: #ffffff;
+      color: var(--expense);
+      border: 1px solid #fca5a5;
+      padding: 6px 10px;
+      border-radius: 6px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-reset-estimate:hover {
+      background: var(--expense-bg);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 10px 16px;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    .btn-income {
+      background: var(--income);
+      color: #fff;
+      width: 100%;
+    }
+
+    .btn-income:hover {
+      background: #166534;
+    }
+
+    .btn-expense {
+      background: var(--expense);
+      color: #fff;
+      width: 100%;
+    }
+
+    .btn-expense:hover {
+      background: #991b1b;
+    }
+
+    .btn-outline {
+      background: #fff;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .btn-outline:hover {
+      background: #f3f4f6;
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    @media (min-width: 600px) {
+      .summary-grid {
+        grid-template-columns: repeat(3, 1fr);
+        gap: 14px;
+      }
+    }
+
+    .stat-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 15px 16px;
+    }
+
+    .stat-label {
+      font-size: 0.8rem;
+      color: var(--muted);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .stat-value {
+      font-size: 1.35rem;
+      font-weight: 700;
+      margin-top: 6px;
+    }
+
+    @media (min-width: 640px) {
+      .stat-value {
+        font-size: 1.45rem;
+      }
+    }
+
+    .stat-value.income {
+      color: var(--income);
+    }
+
+    .stat-value.expense {
+      color: var(--expense);
+    }
+
+    .stat-value.positive {
+      color: var(--income);
+    }
+
+    .stat-value.negative {
+      color: var(--expense);
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .toolbar-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      width: 100%;
+    }
+
+    @media (min-width: 640px) {
+      .toolbar-actions {
+        width: auto;
+      }
+    }
+
+    .filter-group {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .filter-btn {
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #fff;
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+    }
+
+    .filter-btn.active {
+      background: var(--text);
+      color: #fff;
+      border-color: var(--text);
+    }
+
+    .closing-preview-box {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 14px;
+      font-family: "Courier New", Courier, monospace;
+      font-size: 0.82rem;
+      line-height: 1.45;
+      white-space: pre-wrap;
+      color: #0f172a;
+      margin-bottom: 12px;
+      max-height: 320px;
+      overflow-y: auto;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    table {
+      width: 100%;
+      min-width: 660px;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 11px 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    th {
+      color: var(--muted);
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      background: #f9fafb;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .badge-pedido {
+      background: var(--income-bg);
+      color: var(--income);
+    }
+
+    .badge-despesa {
+      background: var(--expense-bg);
+      color: var(--expense);
+    }
+
+    .val-income {
+      color: var(--income);
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .val-expense {
+      color: var(--expense);
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .sub-detail {
+      display: block;
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .item-bullet {
+      display: block;
+      font-size: 0.82rem;
+      color: var(--text);
+      margin-top: 3px;
+    }
+
+    .row-actions {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 32px 16px;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(17, 24, 39, 0.55);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 200;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-card {
+      background: #ffffff;
+      border-radius: 12px;
+      max-width: 560px;
+      width: 100%;
+      padding: 20px;
+      box-shadow: 0 20px 35px rgba(0, 0, 0, 0.2);
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .modal-header h3 {
+      font-size: 1.05rem;
+    }
+
+    .btn-close-modal {
+      background: #f3f4f6;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 10px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .receipt-box {
+      background: #f9fafb;
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
+      padding: 14px;
+      font-family: "Courier New", Courier, monospace;
+      font-size: 0.82rem;
+      line-height: 1.45;
+      white-space: pre-wrap;
+      color: #111827;
+      margin-bottom: 14px;
+    }
+
+    .modal-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: #111827;
+      color: #fff;
+      padding: 12px 18px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      opacity: 0;
+      transform: translateY(10px);
+      transition: all 0.2s ease;
+      pointer-events: none;
+      z-index: 300;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    @media print {
+      body {
+        background: #fff;
+        padding: 0;
+      }
+      body > .container,
+      .toast,
+      .modal-header,
+      .modal-actions {
+        display: none !important;
+      }
+      .modal-backdrop {
+        position: static;
+        display: block !important;
+        background: transparent;
+        padding: 0;
+      }
+      .modal-card {
+        box-shadow: none;
+        max-width: 100%;
+        padding: 0;
+      }
+      .receipt-box {
+        background: #fff;
+        border: none;
+        padding: 0;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Fluxo de Caixa — Hortaliças e Despesas</h1>
+        <p>Abas separadas para entradas, saídas, lançamentos do mês e fluxo mensal</p>
+      </div>
+      <div class="month-bar">
+        <label for="selectedMonth">Mês de referência:</label>
+        <input type="month" id="selectedMonth" />
+      </div>
+    </header>
+
+    <div class="tabs" role="tablist">
+      <button class="tab-btn active" data-tab="entrada" role="tab">Entrada (Pedidos)</button>
+      <button class="tab-btn" data-tab="saida" role="tab">Saída (Despesas)</button>
+      <button class="tab-btn" data-tab="lancamentos-mes" role="tab">Lançamentos do Mês</button>
+      <button class="tab-btn" data-tab="fluxo-mes" role="tab">Fluxo do Mês</button>
+    </div>
+
+    <!-- ABA 1: SOMENTE ENTRADA (PEDIDOS) -->
+    <section id="tab-entrada" class="tab-panel active">
+      <div class="card">
+        <h2 id="tituloFormEntrada">Nova Entrada (Tipo: Pedido)</h2>
+        <form id="formEntrada">
+          <div class="grid-2-top">
+            <div class="form-group">
+              <label for="entradaData">Data</label>
+              <input type="date" id="entradaData" required />
+            </div>
+            <div class="form-group">
+              <label for="entradaPedidoRef">Nº / Ref. Pedido (opcional)</label>
+              <input type="text" id="entradaPedidoRef" placeholder="Ex.: #015" />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="entradaEmpresa">Nome da Empresa (Cliente)</label>
+            <input type="text" id="entradaEmpresa" list="listaEmpresasSalvas" placeholder="Ex.: Mercado São José" required />
+            <datalist id="listaEmpresasSalvas"></datalist>
+            <div class="company-save-bar">
+              <button type="button" class="btn-save-company" id="btnSalvarEmpresa">💾 Salvar empresa</button>
+              <span style="font-size: 0.76rem; color: var(--muted);">Toque em uma empresa salva abaixo para preencher.</span>
+            </div>
+            <div class="saved-companies-chips" id="chipsEmpresasSalvas"></div>
+          </div>
+
+          <div class="items-section">
+            <div class="items-header">
+              <span class="items-title">Lançar Item de Hortaliça</span>
+              <span id="contadorItensRascunho" style="font-size: 0.78rem; color: var(--muted);">0 itens na lista</span>
+            </div>
+
+            <div class="item-composer">
+              <div class="item-grid">
+                <div class="item-field item-field-nome">
+                  <label for="itemNomeInput">Nome da Hortaliça / Venda</label>
+                  <input type="text" id="itemNomeInput" placeholder="Ex.: Alface crespa" />
+                </div>
+                <div class="item-field">
+                  <label for="itemQtdInput">Qtd. (maços)</label>
+                  <input type="number" id="itemQtdInput" step="1" min="1" placeholder="0" />
+                </div>
+                <div class="item-field">
+                  <label for="itemPrecoInput">Preço (R$)</label>
+                  <input type="number" id="itemPrecoInput" step="0.01" min="0.01" value="3.50" />
+                </div>
+              </div>
+
+              <div class="item-actions-bar">
+                <div class="item-preview-text">
+                  Subtotal do item: <span class="item-preview-val" id="itemSubtotalPreview">R$ 0,00</span>
+                </div>
+                <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                  <button type="button" class="btn-cancel-edit-item" id="btnCancelarItemEdit" style="display: none;">Cancelar</button>
+                  <button type="button" class="btn-add-item" id="btnSalvarItemRascunho">+ Lançar item</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="draft-items-list" id="listaItensRascunho"></div>
+          </div>
+
+          <div class="estimate-box">
+            <div>
+              <span class="estimate-label">Estimativa Total do Pedido</span>
+              <span class="estimate-sub" id="estimativaDetalhe">0 itens • 0 maços</span>
+            </div>
+            <div class="estimate-right">
+              <div class="estimate-value" id="estimativaValor">R$ 0,00</div>
+              <button type="button" class="btn-reset-estimate" id="btnLimparEstimativa" title="Excluir todos os itens da estimativa">Excluir</button>
+            </div>
+          </div>
+
+          <div style="display: flex; gap: 8px; flex-direction: column;">
+            <button type="submit" class="btn btn-income" id="btnSubmitEntrada">+ Registrar Entrada (Pedido)</button>
+            <button type="button" class="btn btn-outline" id="btnCancelarEdicaoLancamento" style="display: none; width: 100%;">Cancelar Edição do Lançamento</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- ABA 2: SOMENTE SAÍDA (DESPESAS) -->
+    <section id="tab-saida" class="tab-panel">
+      <div class="card">
+        <h2 id="tituloFormSaida">Nova Saída (Despesa)</h2>
+        <form id="formSaida">
+          <div class="grid-2-top">
+            <div class="form-group">
+              <label for="saidaData">Data</label>
+              <input type="date" id="saidaData" required />
+            </div>
+            <div class="form-group">
+              <label for="saidaCategoria">Categoria (opcional)</label>
+              <input type="text" id="saidaCategoria" placeholder="Ex.: Produção, Entrega, Fixa" />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="saidaDescricao">Descrição da Despesa</label>
+            <input type="text" id="saidaDescricao" placeholder="Ex.: Sementes, Adubo, Combustível, Água" required />
+          </div>
+
+          <div class="form-group">
+            <label for="saidaValor">Valor (R$)</label>
+            <input type="number" id="saidaValor" step="0.01" min="0.01" placeholder="0,00" required />
+          </div>
+
+          <div style="display: flex; gap: 8px; flex-direction: column;">
+            <button type="submit" class="btn btn-expense" id="btnSubmitSaida">- Registrar Despesa</button>
+            <button type="button" class="btn btn-outline" id="btnCancelarEdicaoSaida" style="display: none; width: 100%;">Cancelar Edição da Despesa</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- ABA 3: LANÇAMENTOS DO MÊS SELECIONADO -->
+    <section id="tab-lancamentos-mes" class="tab-panel">
+      <div class="card">
+        <div class="toolbar">
+          <div>
+            <h2 style="margin-bottom: 2px;">Lançamentos do Mês Selecionado</h2>
+            <span style="color: var(--muted); font-size: 0.84rem;">Todos os pedidos e despesas registrados no mês de referência</span>
+          </div>
+          <span id="contadorLancamentos" style="color: var(--muted); font-size: 0.88rem;">0 registros</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Data</th>
+                <th>Tipo</th>
+                <th>Empresa / Pedido</th>
+                <th>Itens / Detalhes</th>
+                <th>Estimativa / Valor</th>
+                <th>Ações</th>
+              </tr>
+            </thead>
+            <tbody id="tabelaLancamentosMes"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ABA 4: FLUXO DO MÊS (SALDO, RESUMO DO FECHAMENTO, FECHAMENTO POR EMPRESA E NOTAS) -->
+    <section id="tab-fluxo-mes" class="tab-panel">
+      <div class="summary-grid">
+        <div class="stat-card">
+          <div class="stat-label">Total de Entradas (Pedidos)</div>
+          <div class="stat-value income" id="totalEntradas">R$ 0,00</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Total de Despesas</div>
+          <div class="stat-value expense" id="totalDespesas">R$ 0,00</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Saldo Final do Mês</div>
+          <div class="stat-value" id="saldoFinal">R$ 0,00</div>
+        </div>
+      </div>
+
+      <!-- RESUMO GERAL DO FECHAMENTO DO MÊS PARA SALVAR -->
+      <div class="card">
+        <div class="toolbar">
+          <div>
+            <h2 style="margin-bottom: 2px;">Resumo Geral do Fechamento do Mês</h2>
+            <span style="color: var(--muted); font-size: 0.84rem;">Consolidado mensal com entradas, despesas, saldo final e fechamento por empresa para salvar</span>
+          </div>
+          <div class="toolbar-actions">
+            <button type="button" class="btn btn-add-item" id="btnSalvarResumoFechamentoTXT">💾 Baixar Resumo (.TXT)</button>
+            <button type="button" class="btn btn-outline" id="btnCopiarResumoFechamento">Copiar Resumo</button>
+            <button type="button" class="btn btn-outline" id="btnAbrirModalResumoFechamento">Visualizar / Imprimir</button>
+          </div>
+        </div>
+        <div class="closing-preview-box" id="previaResumoFechamentoMes"></div>
+      </div>
+
+      <div class="card">
+        <div class="toolbar">
+          <div>
+            <h2 style="margin-bottom: 2px;">Fechamento Mensal por Empresa</h2>
+            <span style="color: var(--muted); font-size: 0.84rem;">Consolida pedidos, maços e estimativa do mês por empresa para envio do resumo</span>
+          </div>
+          <span id="contadorEmpresasFechamento" style="color: var(--muted); font-size: 0.88rem;">0 empresas</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Empresa</th>
+                <th>Pedidos no Mês</th>
+                <th>Total de Maços</th>
+                <th>Fechamento Estimado</th>
+                <th>Ação</th>
+              </tr>
+            </thead>
+            <tbody id="tabelaFechamentoEmpresas"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="toolbar">
+          <div class="filter-group">
+            <button class="filter-btn active" data-filter="todos">Todos</button>
+            <button class="filter-btn" data-filter="pedido">Apenas Pedidos (Entradas)</button>
+            <button class="filter-btn" data-filter="despesa">Apenas Despesas (Saídas)</button>
+          </div>
+          <div class="toolbar-actions">
+            <button type="button" class="btn btn-outline" id="btnExportarCSV">Exportar CSV</button>
+            <button type="button" class="btn btn-outline" id="btnLimparMes">Limpar Mês</button>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Data</th>
+                <th>Tipo</th>
+                <th>Empresa / Pedido</th>
+                <th>Itens / Detalhes</th>
+                <th>Estimativa / Valor</th>
+                <th>Ações</th>
+              </tr>
+            </thead>
+            <tbody id="tabelaFluxo"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- MODAL DE EXPORTAÇÃO / RESUMO DA NOTA, FECHAMENTO DA EMPRESA OU FECHAMENTO DO MÊS -->
+  <div class="modal-backdrop" id="modalNota" role="dialog" aria-modal="true" aria-labelledby="modalNotaTitulo">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="modalNotaTitulo">Resumo para o Cliente</h3>
+        <button type="button" class="btn-close-modal" id="btnFecharModalNota">✕ Fechar</button>
+      </div>
+      <div class="receipt-box" id="conteudoNotaTexto"></div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-add-item" id="btnCopiarNota">Copiar para WhatsApp</button>
+        <button type="button" class="btn btn-outline" id="btnBaixarNotaTXT">Baixar Nota (.TXT)</button>
+        <button type="button" class="btn btn-outline" id="btnImprimirNota">Imprimir / PDF</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const STORAGE_KEY = "fluxo_caixa_hortalicas_v9";
+    const COMPANIES_KEY = "fluxo_caixa_empresas_salvas_v1";
+    const PRECO_PADRAO_MACO = 3.50;
+
+    let lancamentos = carregarDados();
+    let empresasSalvas = carregarEmpresas();
+    let itensRascunho = [];
+    let itemRascunhoEditIndex = null;
+    let lancamentoEditandoId = null;
+    let filtroAtual = "todos";
+    let notaAtualPayload = null;
+
+    const elMonth = document.getElementById("selectedMonth");
+    const elEntradaData = document.getElementById("entradaData");
+    const elSaidaData = document.getElementById("saidaData");
+    const elEntradaEmpresa = document.getElementById("entradaEmpresa");
+    const elItemNome = document.getElementById("itemNomeInput");
+    const elItemQtd = document.getElementById("itemQtdInput");
+    const elItemPreco = document.getElementById("itemPrecoInput");
+    const elModalNota = document.getElementById("modalNota");
+    const elToast = document.getElementById("toast");
+
+    const hoje = new Date();
+    const anoMesAtual = hoje.toISOString().slice(0, 7);
+    const dataHojeISO = hoje.toISOString().slice(0, 10);
+
+    elMonth.value = anoMesAtual;
+    elEntradaData.value = dataHojeISO;
+    elSaidaData.value = dataHojeISO;
+
+    function carregarDados() {
+      try {
+        const bruto = localStorage.getItem(STORAGE_KEY);
+        return bruto ? JSON.parse(bruto) : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function salvarDados() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(lancamentos));
+    }
+
+    function carregarEmpresas() {
+      try {
+        const bruto = localStorage.getItem(COMPANIES_KEY);
+        const lista = bruto ? JSON.parse(bruto) : [];
+        return Array.isArray(lista) ? lista : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function salvarEmpresas() {
+      localStorage.setItem(COMPANIES_KEY, JSON.stringify(empresasSalvas));
+    }
+
+    function ativarAba(nomeAba) {
+      document.querySelectorAll(".tab-btn").forEach((b) => {
+        b.classList.toggle("active", b.dataset.tab === nomeAba);
+      });
+      document.querySelectorAll(".tab-panel").forEach((p) => {
+        p.classList.toggle("active", p.id === `tab-${nomeAba}`);
+      });
+      renderizarTudo();
+    }
+
+    function adicionarEmpresaSalva(nome, silencioso = false) {
+      const limpo = String(nome || "").trim();
+      if (!limpo) {
+        if (!silencioso) mostrarToast("Digite o nome da empresa para salvar.");
+        return;
+      }
+      const existe = empresasSalvas.some((e) => e.toLowerCase() === limpo.toLowerCase());
+      if (!existe) {
+        empresasSalvas.push(limpo);
+        empresasSalvas.sort((a, b) => a.localeCompare(b, "pt-BR"));
+        salvarEmpresas();
+        renderizarEmpresasSalvas();
+        if (!silencioso) mostrarToast(`Empresa "${limpo}" salva!`);
+      } else if (!silencioso) {
+        mostrarToast(`"${limpo}" já está salva.`);
+      }
+    }
+
+    function removerEmpresaSalva(nome) {
+      empresasSalvas = empresasSalvas.filter((e) => e !== nome);
+      salvarEmpresas();
+      renderizarEmpresasSalvas();
+      renderizarTudo();
+      mostrarToast(`Empresa "${nome}" removida da lista salva.`);
+    }
+
+    function selecionarEmpresaSalva(nome) {
+      elEntradaEmpresa.value = nome;
+      elEntradaEmpresa.focus();
+    }
+
+    function renderizarEmpresasSalvas() {
+      const datalist = document.getElementById("listaEmpresasSalvas");
+      const chips = document.getElementById("chipsEmpresasSalvas");
+
+      datalist.innerHTML = empresasSalvas
+        .map((emp) => `<option value="${escaparHTML(emp)}"></option>`)
+        .join("");
+
+      if (empresasSalvas.length === 0) {
+        chips.innerHTML = `<span style="font-size: 0.76rem; color: var(--muted);">Nenhuma empresa salva ainda.</span>`;
+        return;
+      }
+
+      chips.innerHTML = empresasSalvas
+        .map(
+          (emp) => `
+          <span class="company-chip" onclick="selecionarEmpresaSalva('${escaparHTML(emp).replace(/'/g, "\\'")}')">
+            <span>${escaparHTML(emp)}</span>
+            <button type="button" class="company-chip-del" title="Remover empresa salva" onclick="event.stopPropagation(); removerEmpresaSalva('${escaparHTML(emp).replace(/'/g, "\\'")}')">×</button>
+          </span>
+        `
+        )
+        .join("");
+    }
+
+    document.getElementById("btnSalvarEmpresa").addEventListener("click", () => {
+      adicionarEmpresaSalva(elEntradaEmpresa.value, false);
+    });
+
+    function mostrarToast(msg) {
+      elToast.textContent = msg;
+      elToast.classList.add("show");
+      setTimeout(() => elToast.classList.remove("show"), 2400);
+    }
+
+    function formatarMoeda(valor) {
+      return Number(valor || 0).toLocaleString("pt-BR", {
+        style: "currency",
+        currency: "BRL"
+      });
+    }
+
+    function formatarDataBR(dataISO) {
+      if (!dataISO) return "";
+      const [ano, mes, dia] = dataISO.split("-");
+      return `${dia}/${mes}/${ano}`;
+    }
+
+    function escaparHTML(texto) {
+      const div = document.createElement("div");
+      div.textContent = texto;
+      return div.innerHTML;
+    }
+
+    function gerarTextoNotaPedido(item) {
+      const lista = Array.isArray(item.itens) ? item.itens : [];
+      const linhas = [
+        "========================================",
+        "         RESUMO DE PEDIDO - HORTALIÇAS",
+        "========================================",
+        `Data: ${formatarDataBR(item.data)}`,
+        `Cliente: ${item.empresa || ""}`,
+        `Referência: ${item.pedidoRef || "Pedido"}`,
+        "----------------------------------------",
+        "ITENS DO PEDIDO:"
+      ];
+
+      lista.forEach((it) => {
+        const macoTxt = Number(it.qtd) === 1 ? "maço" : "maços";
+        linhas.push(`• ${it.nome}`);
+        linhas.push(`  ${it.qtd} ${macoTxt} x ${formatarMoeda(it.preco)} = ${formatarMoeda(it.subtotal)}`);
+      });
+
+      linhas.push("----------------------------------------");
+      linhas.push(`Total de maços: ${item.totalMacos || 0}`);
+      linhas.push(`ESTIMATIVA TOTAL: ${formatarMoeda(item.valor)}`);
+      linhas.push("========================================");
+
+      return linhas.join("\n");
+    }
+
+    function obterFechamentosPorEmpresaMes(itensMes) {
+      const pedidosMes = itensMes.filter((i) => i.tipo === "pedido");
+      const mapa = new Map();
+
+      empresasSalvas.forEach((emp) => {
+        mapa.set(emp.toLowerCase(), {
+          empresa: emp,
+          qtdPedidos: 0,
+          totalMacos: 0,
+          totalEstimado: 0,
+          pedidos: []
+        });
+      });
+
+      pedidosMes.forEach((ped) => {
+        const nomeEmp = (ped.empresa || "Sem Empresa").trim();
+        const chave = nomeEmp.toLowerCase();
+        if (!mapa.has(chave)) {
+          mapa.set(chave, {
+            empresa: nomeEmp,
+            qtdPedidos: 0,
+            totalMacos: 0,
+            totalEstimado: 0,
+            pedidos: []
+          });
+        }
+        const entry = mapa.get(chave);
+        entry.qtdPedidos += 1;
+        entry.totalMacos += Number(ped.totalMacos || 0);
+        entry.totalEstimado += Number(ped.valor || 0);
+        entry.pedidos.push(ped);
+      });
+
+      return Array.from(mapa.values()).sort((a, b) =>
+        a.empresa.localeCompare(b.empresa, "pt-BR")
+      );
+    }
+
+    function gerarTextoFechamentoEmpresa(empresaNome, mesRef, dadosEmpresa) {
+      const pedidos = Array.isArray(dadosEmpresa.pedidos) ? dadosEmpresa.pedidos : [];
+      const linhas = [
+        "========================================",
+        "      FECHAMENTO MENSAL POR EMPRESA",
+        "========================================",
+        `Mês de referência: ${mesRef}`,
+        `Empresa: ${empresaNome}`,
+        `Total de pedidos no mês: ${dadosEmpresa.qtdPedidos}`,
+        "----------------------------------------"
+      ];
+
+      if (pedidos.length === 0) {
+        linhas.push("Nenhum pedido registrado neste mês.");
+      } else {
+        pedidos.forEach((ped, idx) => {
+          linhas.push(
+            `Pedido ${idx + 1} (${formatarDataBR(ped.data)} • Ref: ${ped.pedidoRef || "Pedido"}):`
+          );
+          const lista = Array.isArray(ped.itens) ? ped.itens : [];
+          lista.forEach((it) => {
+            const macoTxt = Number(it.qtd) === 1 ? "maço" : "maços";
+            linhas.push(
+              `  • ${it.nome}: ${it.qtd} ${macoTxt} x ${formatarMoeda(it.preco)} = ${formatarMoeda(it.subtotal)}`
+            );
+          });
+          linhas.push(`  Subtotal do pedido: ${formatarMoeda(ped.valor)}`);
+          linhas.push("----------------------------------------");
+        });
+      }
+
+      linhas.push(`TOTAL DE MAÇOS NO MÊS: ${dadosEmpresa.totalMacos}`);
+      linhas.push(`FECHAMENTO ESTIMADO DO MÊS: ${formatarMoeda(dadosEmpresa.totalEstimado)}`);
+      linhas.push("========================================");
+
+      return linhas.join("\n");
+    }
+
+    function gerarTextoResumoFechamentoMes(mesRef, itensMes) {
+      const pedidos = itensMes.filter((i) => i.tipo === "pedido");
+      const despesas = itensMes.filter((i) => i.tipo === "despesa");
+      const totalEntradas = pedidos.reduce((acc, i) => acc + Number(i.valor || 0), 0);
+      const totalDespesas = despesas.reduce((acc, i) => acc + Number(i.valor || 0), 0);
+      const saldo = totalEntradas - totalDespesas;
+      const totalMacosGeral = pedidos.reduce((acc, i) => acc + Number(i.totalMacos || 0), 0);
+      const fechamentosEmpresa = obterFechamentosPorEmpresaMes(itensMes);
+
+      const linhas = [
+        "========================================",
+        "     RESUMO GERAL DE FECHAMENTO DO MÊS",
+        "========================================",
+        `Mês de referência: ${mesRef}`,
+        `Total de pedidos: ${pedidos.length}`,
+        `Total de maços vendidos: ${totalMacosGeral}`,
+        `Total de entradas (pedidos): ${formatarMoeda(totalEntradas)}`,
+        `Total de despesas: ${formatarMoeda(totalDespesas)}`,
+        `SALDO FINAL DO MÊS: ${formatarMoeda(saldo)}`,
+        "----------------------------------------",
+        "FECHAMENTO POR EMPRESA:"
+      ];
+
+      if (fechamentosEmpresa.length === 0) {
+        linhas.push("• Nenhuma empresa ou pedido no mês.");
+      } else {
+        fechamentosEmpresa.forEach((emp) => {
+          linhas.push(
+            `• ${emp.empresa}: ${emp.qtdPedidos} ${emp.qtdPedidos === 1 ? "pedido" : "pedidos"} | ${emp.totalMacos} maços | ${formatarMoeda(emp.totalEstimado)}`
+          );
+        });
+      }
+
+      linhas.push("----------------------------------------");
+      linhas.push("DESPESAS DO MÊS:");
+
+      if (despesas.length === 0) {
+        linhas.push("• Nenhuma despesa registrada no mês.");
+      } else {
+        despesas.forEach((d) => {
+          linhas.push(
+            `• ${formatarDataBR(d.data)} — ${d.titulo || "Despesa"} (${d.detalhe || "Despesa"}): -${formatarMoeda(d.valor)}`
+          );
+        });
+      }
+
+      linhas.push("========================================");
+      return linhas.join("\n");
+    }
+
+    function dispararDownloadTXT(nomeArquivo, conteudoTexto) {
+      const blob = new Blob(["\uFEFF" + conteudoTexto], { type: "text/plain;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = nomeArquivo;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function copiarTextoSeguro(texto, msgSucesso) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(texto)
+          .then(() => mostrarToast(msgSucesso))
+          .catch(() => {
+            const temp = document.createElement("textarea");
+            temp.value = texto;
+            document.body.appendChild(temp);
+            temp.select();
+            document.execCommand("copy");
+            document.body.removeChild(temp);
+            mostrarToast(msgSucesso);
+          });
+      } else {
+        const temp = document.createElement("textarea");
+        temp.value = texto;
+        document.body.appendChild(temp);
+        temp.select();
+        document.execCommand("copy");
+        document.body.removeChild(temp);
+        mostrarToast(msgSucesso);
+      }
+    }
+
+    function abrirNotaPedido(id) {
+      const item = lancamentos.find((i) => i.id === id && i.tipo === "pedido");
+      if (!item) return;
+
+      const texto = gerarTextoNotaPedido(item);
+      const nomeLimpo = (item.empresa || "cliente")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "");
+
+      notaAtualPayload = {
+        titulo: `Resumo do Pedido — ${item.empresa || "Cliente"}`,
+        texto,
+        arquivoNome: `nota-pedido-${nomeLimpo}-${item.data || "data"}.txt`
+      };
+
+      document.getElementById("modalNotaTitulo").textContent = notaAtualPayload.titulo;
+      document.getElementById("conteudoNotaTexto").textContent = notaAtualPayload.texto;
+      elModalNota.classList.add("open");
+    }
+
+    function abrirFechamentoEmpresa(chaveEmpresa) {
+      const itensMes = obterLancamentosDoMes();
+      const listaEmp = obterFechamentosPorEmpresaMes(itensMes);
+      const dadosEmp = listaEmp.find(
+        (e) => e.empresa.toLowerCase() === String(chaveEmpresa || "").toLowerCase()
+      );
+      if (!dadosEmp) return;
+
+      const mesRef = elMonth.value || anoMesAtual;
+      const texto = gerarTextoFechamentoEmpresa(dadosEmp.empresa, mesRef, dadosEmp);
+      const nomeLimpo = dadosEmp.empresa
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "");
+
+      notaAtualPayload = {
+        titulo: `Fechamento do Mês — ${dadosEmp.empresa}`,
+        texto,
+        arquivoNome: `fechamento-${nomeLimpo}-${mesRef}.txt`
+      };
+
+      document.getElementById("modalNotaTitulo").textContent = notaAtualPayload.titulo;
+      document.getElementById("conteudoNotaTexto").textContent = notaAtualPayload.texto;
+      elModalNota.classList.add("open");
+    }
+
+    function abrirModalResumoFechamentoMes() {
+      const mesRef = elMonth.value || anoMesAtual;
+      const itensMes = obterLancamentosDoMes();
+      const texto = gerarTextoResumoFechamentoMes(mesRef, itensMes);
+
+      notaAtualPayload = {
+        titulo: `Resumo do Fechamento — ${mesRef}`,
+        texto,
+        arquivoNome: `resumo-fechamento-${mesRef}.txt`
+      };
+
+      document.getElementById("modalNotaTitulo").textContent = notaAtualPayload.titulo;
+      document.getElementById("conteudoNotaTexto").textContent = notaAtualPayload.texto;
+      elModalNota.classList.add("open");
+    }
+
+    function fecharNotaPedido() {
+      elModalNota.classList.remove("open");
+      notaAtualPayload = null;
+    }
+
+    document.getElementById("btnFecharModalNota").addEventListener("click", fecharNotaPedido);
+    elModalNota.addEventListener("click", (e) => {
+      if (e.target === elModalNota) fecharNotaPedido();
+    });
+
+    document.getElementById("btnCopiarNota").addEventListener("click", () => {
+      if (!notaAtualPayload) return;
+      copiarTextoSeguro(notaAtualPayload.texto, "Resumo copiado para área de transferência!");
+    });
+
+    document.getElementById("btnBaixarNotaTXT").addEventListener("click", () => {
+      if (!notaAtualPayload) return;
+      dispararDownloadTXT(notaAtualPayload.arquivoNome || "resumo.txt", notaAtualPayload.texto);
+      mostrarToast("Resumo (.TXT) salvo!");
+    });
+
+    document.getElementById("btnImprimirNota").addEventListener("click", () => {
+      if (!notaAtualPayload) return;
+      window.print();
+    });
+
+    document.getElementById("btnSalvarResumoFechamentoTXT").addEventListener("click", () => {
+      const mesRef = elMonth.value || anoMesAtual;
+      const itensMes = obterLancamentosDoMes();
+      const texto = gerarTextoResumoFechamentoMes(mesRef, itensMes);
+      dispararDownloadTXT(`resumo-fechamento-${mesRef}.txt`, texto);
+      mostrarToast(`Resumo de ${mesRef} salvo (.TXT)!`);
+    });
+
+    document.getElementById("btnCopiarResumoFechamento").addEventListener("click", () => {
+      const mesRef = elMonth.value || anoMesAtual;
+      const itensMes = obterLancamentosDoMes();
+      const texto = gerarTextoResumoFechamentoMes(mesRef, itensMes);
+      copiarTextoSeguro(texto, "Resumo do fechamento copiado!");
+    });
+
+    document.getElementById("btnAbrirModalResumoFechamento").addEventListener("click", abrirModalResumoFechamentoMes);
+
+    function atualizarPreviewItem() {
+      const qtd = parseFloat(elItemQtd.value) || 0;
+      const preco = parseFloat(elItemPreco.value) || 0;
+      document.getElementById("itemSubtotalPreview").textContent = formatarMoeda(qtd * preco);
+    }
+
+    [elItemQtd, elItemPreco].forEach((inp) => {
+      inp.addEventListener("input", atualizarPreviewItem);
+    });
+
+    function limparCamposItemInput(manterPrecoPadrao = true) {
+      elItemNome.value = "";
+      elItemQtd.value = "";
+      if (manterPrecoPadrao) {
+        elItemPreco.value = PRECO_PADRAO_MACO.toFixed(2);
+      }
+      itemRascunhoEditIndex = null;
+      document.getElementById("btnSalvarItemRascunho").textContent = "+ Lançar item";
+      document.getElementById("btnCancelarItemEdit").style.display = "none";
+      atualizarPreviewItem();
+    }
+
+    function renderizarItensRascunho() {
+      const container = document.getElementById("listaItensRascunho");
+      document.getElementById("contadorItensRascunho").textContent =
+        `${itensRascunho.length} ${itensRascunho.length === 1 ? "item na lista" : "itens na lista"}`;
+
+      if (itensRascunho.length === 0) {
+        container.innerHTML = `<div style="font-size: 0.82rem; color: var(--muted); padding: 6px 2px;">Nenhum item lançado ainda. Preencha acima e clique em <strong>+ Lançar item</strong>.</div>`;
+        calcularEstimativaPedido();
+        return;
+      }
+
+      container.innerHTML = itensRascunho
+        .map(
+          (it, idx) => `
+          <div class="draft-item-card">
+            <div class="draft-item-info">
+              <strong>${escaparHTML(it.nome)}</strong>
+              <span class="draft-item-sub">${it.qtd} ${it.qtd === 1 ? "maço" : "maços"} × ${formatarMoeda(it.preco)}</span>
+            </div>
+            <div class="draft-item-right">
+              <span class="draft-item-total">${formatarMoeda(it.subtotal)}</span>
+              <button type="button" class="btn-edit-sm" onclick="editarItemRascunho(${idx})">Editar</button>
+              <button type="button" class="btn-danger-sm" onclick="excluirItemRascunho(${idx})">Excluir</button>
+            </div>
+          </div>
+        `
+        )
+        .join("");
+
+      calcularEstimativaPedido();
+    }
+
+    function editarItemRascunho(index) {
+      const item = itensRascunho[index];
+      if (!item) return;
+
+      itemRascunhoEditIndex = index;
+      elItemNome.value = item.nome;
+      elItemQtd.value = item.qtd;
+      elItemPreco.value = Number(item.preco).toFixed(2);
+      atualizarPreviewItem();
+
+      document.getElementById("btnSalvarItemRascunho").textContent = "Salvar item";
+      document.getElementById("btnCancelarItemEdit").style.display = "inline-flex";
+      elItemNome.focus();
+    }
+
+    function excluirItemRascunho(index) {
+      itensRascunho.splice(index, 1);
+      if (itemRascunhoEditIndex === index) {
+        limparCamposItemInput(true);
+      } else if (itemRascunhoEditIndex !== null && itemRascunhoEditIndex > index) {
+        itemRascunhoEditIndex -= 1;
+      }
+      renderizarItensRascunho();
+      mostrarToast("Item removido da estimativa.");
+    }
+
+    document.getElementById("btnCancelarItemEdit").addEventListener("click", () => {
+      limparCamposItemInput(true);
+    });
+
+    document.getElementById("btnSalvarItemRascunho").addEventListener("click", () => {
+      const nome = elItemNome.value.trim();
+      const qtd = parseFloat(elItemQtd.value) || 0;
+      const preco = parseFloat(elItemPreco.value) || 0;
+
+      if (!nome) {
+        mostrarToast("Informe o nome da hortaliça/venda.");
+        elItemNome.focus();
+        return;
+      }
+      if (qtd <= 0) {
+        mostrarToast("Informe uma quantidade maior que zero.");
+        elItemQtd.focus();
+        return;
+      }
+      if (preco <= 0) {
+        mostrarToast("Informe um preço maior que zero.");
+        elItemPreco.focus();
+        return;
+      }
+
+      const novoItem = {
+        nome,
+        qtd,
+        preco,
+        subtotal: qtd * preco
+      };
+
+      if (itemRascunhoEditIndex !== null && itensRascunho[itemRascunhoEditIndex]) {
+        itensRascunho[itemRascunhoEditIndex] = novoItem;
+        mostrarToast("Item atualizado na estimativa!");
+      } else {
+        itensRascunho.push(novoItem);
+        mostrarToast("Item lançado! Campos limpos para o próximo.");
+      }
+
+      renderizarItensRascunho();
+      limparCamposItemInput(true);
+      elItemNome.focus();
+    });
+
+    function calcularEstimativaPedido() {
+      const totalMacos = itensRascunho.reduce((acc, i) => acc + Number(i.qtd || 0), 0);
+      const totalEstimado = itensRascunho.reduce((acc, i) => acc + Number(i.subtotal || 0), 0);
+
+      document.getElementById("estimativaValor").textContent = formatarMoeda(totalEstimado);
+      document.getElementById("estimativaDetalhe").textContent =
+        `${itensRascunho.length} ${itensRascunho.length === 1 ? "item" : "itens"} • ${totalMacos} ${totalMacos === 1 ? "maço" : "maços"}`;
+
+      return { totalMacos, totalEstimado };
+    }
+
+    document.getElementById("btnLimparEstimativa").addEventListener("click", () => {
+      if (itensRascunho.length === 0) {
+        mostrarToast("A estimativa já está zerada.");
+        return;
+      }
+      itensRascunho = [];
+      limparCamposItemInput(true);
+      renderizarItensRascunho();
+      mostrarToast("Itens da estimativa excluídos.");
+    });
+
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        ativarAba(btn.dataset.tab);
+      });
+    });
+
+    document.querySelectorAll(".filter-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".filter-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        filtroAtual = btn.dataset.filter;
+        renderizarFluxo();
+      });
+    });
+
+    elMonth.addEventListener("change", () => {
+      if (elMonth.value) {
+        const [ano, mes] = elMonth.value.split("-");
+        const diaAtual = String(hoje.getDate()).padStart(2, "0");
+        const ultimoDia = new Date(Number(ano), Number(mes), 0).getDate();
+        const diaSeguro = Math.min(Number(diaAtual), ultimoDia);
+        const novaData = `${ano}-${mes}-${String(diaSeguro).padStart(2, "0")}`;
+        elEntradaData.value = novaData;
+        elSaidaData.value = novaData;
+      }
+      renderizarTudo();
+    });
+
+    function resetarFormularioEntrada(dataMantida) {
+      document.getElementById("formEntrada").reset();
+      elEntradaData.value = dataMantida;
+      itensRascunho = [];
+      lancamentoEditandoId = null;
+      document.getElementById("tituloFormEntrada").textContent = "Nova Entrada (Tipo: Pedido)";
+      document.getElementById("btnSubmitEntrada").textContent = "+ Registrar Entrada (Pedido)";
+      document.getElementById("btnCancelarEdicaoLancamento").style.display = "none";
+      limparCamposItemInput(true);
+      renderizarItensRascunho();
+    }
+
+    function resetarFormularioSaida(dataMantida) {
+      document.getElementById("formSaida").reset();
+      elSaidaData.value = dataMantida;
+      lancamentoEditandoId = null;
+      document.getElementById("tituloFormSaida").textContent = "Nova Saída (Despesa)";
+      document.getElementById("btnSubmitSaida").textContent = "- Registrar Despesa";
+      document.getElementById("btnCancelarEdicaoSaida").style.display = "none";
+    }
+
+    document.getElementById("btnCancelarEdicaoLancamento").addEventListener("click", () => {
+      resetarFormularioEntrada(elEntradaData.value || dataHojeISO);
+      mostrarToast("Edição cancelada.");
+    });
+
+    document.getElementById("btnCancelarEdicaoSaida").addEventListener("click", () => {
+      resetarFormularioSaida(elSaidaData.value || dataHojeISO);
+      mostrarToast("Edição cancelada.");
+    });
+
+    document.getElementById("formEntrada").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const data = elEntradaData.value;
+      const empresa = elEntradaEmpresa.value.trim();
+      const pedidoRef = document.getElementById("entradaPedidoRef").value.trim();
+
+      const nomeAtual = elItemNome.value.trim();
+      const qtdAtual = parseFloat(elItemQtd.value) || 0;
+      const precoAtual = parseFloat(elItemPreco.value) || 0;
+      if (nomeAtual && qtdAtual > 0 && precoAtual > 0) {
+        const itemAtual = {
+          nome: nomeAtual,
+          qtd: qtdAtual,
+          preco: precoAtual,
+          subtotal: qtdAtual * precoAtual
+        };
+        if (itemRascunhoEditIndex !== null && itensRascunho[itemRascunhoEditIndex]) {
+          itensRascunho[itemRascunhoEditIndex] = itemAtual;
+        } else {
+          itensRascunho.push(itemAtual);
+        }
+      }
+
+      const { totalMacos, totalEstimado } = calcularEstimativaPedido();
+
+      if (!data || !empresa || itensRascunho.length === 0) {
+        mostrarToast("Preencha a empresa e lance ao menos um item no pedido.");
+        return;
+      }
+
+      adicionarEmpresaSalva(empresa, true);
+
+      const registroPedido = {
+        id: lancamentoEditandoId || (crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random())),
+        tipo: "pedido",
+        data,
+        empresa,
+        pedidoRef: pedidoRef || "Pedido",
+        itens: itensRascunho.map((i) => ({ ...i })),
+        totalMacos,
+        valor: totalEstimado
+      };
+
+      if (lancamentoEditandoId) {
+        lancamentos = lancamentos.map((item) => (item.id === lancamentoEditandoId ? registroPedido : item));
+        mostrarToast("Pedido atualizado!");
+      } else {
+        lancamentos.push(registroPedido);
+        mostrarToast("Pedido registrado com estimativa!");
+      }
+
+      salvarDados();
+      elMonth.value = data.slice(0, 7);
+      resetarFormularioEntrada(data);
+      ativarAba("lancamentos-mes");
+    });
+
+    document.getElementById("formSaida").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const data = elSaidaData.value;
+      const descricao = document.getElementById("saidaDescricao").value.trim();
+      const categoria = document.getElementById("saidaCategoria").value.trim();
+      const valor = parseFloat(document.getElementById("saidaValor").value);
+
+      if (!data || !descricao || isNaN(valor) || valor <= 0) return;
+
+      const registroDespesa = {
+        id: lancamentoEditandoId || (crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random())),
+        tipo: "despesa",
+        data,
+        titulo: descricao,
+        detalhe: categoria || "Despesa",
+        valor
+      };
+
+      if (lancamentoEditandoId) {
+        lancamentos = lancamentos.map((item) => (item.id === lancamentoEditandoId ? registroDespesa : item));
+        mostrarToast("Despesa atualizada!");
+      } else {
+        lancamentos.push(registroDespesa);
+        mostrarToast("Despesa registrada!");
+      }
+
+      salvarDados();
+      elMonth.value = data.slice(0, 7);
+      resetarFormularioSaida(data);
+      ativarAba("lancamentos-mes");
+    });
+
+    function editarLancamento(id) {
+      const item = lancamentos.find((i) => i.id === id);
+      if (!item) return;
+
+      lancamentoEditandoId = item.id;
+
+      if (item.tipo === "pedido") {
+        ativarAba("entrada");
+        elEntradaData.value = item.data || dataHojeISO;
+        elEntradaEmpresa.value = item.empresa || "";
+        document.getElementById("entradaPedidoRef").value = item.pedidoRef && item.pedidoRef !== "Pedido" ? item.pedidoRef : "";
+
+        itensRascunho = Array.isArray(item.itens)
+          ? item.itens.map((it) => ({
+              nome: it.nome,
+              qtd: Number(it.qtd),
+              preco: Number(it.preco),
+              subtotal: Number(it.qtd) * Number(it.preco)
+            }))
+          : [];
+
+        document.getElementById("tituloFormEntrada").textContent = "Editando Entrada (Pedido)";
+        document.getElementById("btnSubmitEntrada").textContent = "Salvar Alterações do Pedido";
+        document.getElementById("btnCancelarEdicaoLancamento").style.display = "inline-flex";
+        limparCamposItemInput(true);
+        renderizarItensRascunho();
+      } else {
+        ativarAba("saida");
+        elSaidaData.value = item.data || dataHojeISO;
+        document.getElementById("saidaDescricao").value = item.titulo || "";
+        document.getElementById("saidaCategoria").value = item.detalhe && item.detalhe !== "Despesa" ? item.detalhe : "";
+        document.getElementById("saidaValor").value = Number(item.valor || 0).toFixed(2);
+
+        document.getElementById("tituloFormSaida").textContent = "Editando Saída (Despesa)";
+        document.getElementById("btnSubmitSaida").textContent = "Salvar Alterações da Despesa";
+        document.getElementById("btnCancelarEdicaoSaida").style.display = "inline-flex";
+      }
+    }
+
+    function excluirLancamento(id) {
+      if (lancamentoEditandoId === id) {
+        resetarFormularioEntrada(elEntradaData.value || dataHojeISO);
+        resetarFormularioSaida(elSaidaData.value || dataHojeISO);
+      }
+      lancamentos = lancamentos.filter((item) => item.id !== id);
+      salvarDados();
+      renderizarTudo();
+      mostrarToast("Lançamento excluído.");
+    }
+
+    function obterLancamentosDoMes() {
+      const mesSel = elMonth.value;
+      return lancamentos
+        .filter((item) => item.data.startsWith(mesSel))
+        .sort((a, b) => b.data.localeCompare(a.data));
+    }
+
+    function renderizarPreviaResumoFechamento(itensMes) {
+      const mesRef = elMonth.value || anoMesAtual;
+      document.getElementById("previaResumoFechamentoMes").textContent =
+        gerarTextoResumoFechamentoMes(mesRef, itensMes);
+    }
+
+    function renderizarFechamentoEmpresas(itensMes) {
+      const tbody = document.getElementById("tabelaFechamentoEmpresas");
+      const lista = obterFechamentosPorEmpresaMes(itensMes);
+
+      document.getElementById("contadorEmpresasFechamento").textContent =
+        `${lista.length} ${lista.length === 1 ? "empresa" : "empresas"}`;
+
+      if (lista.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="empty-state">Nenhuma empresa salva ou pedido registrado neste mês.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = lista
+        .map((emp) => {
+          const chaveEscapada = escaparHTML(emp.empresa).replace(/'/g, "\\'");
+          return `
+            <tr>
+              <td><strong>${escaparHTML(emp.empresa)}</strong></td>
+              <td>${emp.qtdPedidos} ${emp.qtdPedidos === 1 ? "pedido" : "pedidos"}</td>
+              <td>${emp.totalMacos} ${emp.totalMacos === 1 ? "maço" : "maços"}</td>
+              <td class="val-income">${formatarMoeda(emp.totalEstimado)}</td>
+              <td>
+                <button type="button" class="btn-note-sm" onclick="abrirFechamentoEmpresa('${chaveEscapada}')">Fechamento / Enviar</button>
+              </td>
+            </tr>
+          `;
+        })
+        .join("");
+    }
+
+    function renderizarResumo(itensMes) {
+      const entradas = itensMes
+        .filter((i) => i.tipo === "pedido")
+        .reduce((acc, i) => acc + Number(i.valor || 0), 0);
+
+      const despesas = itensMes
+        .filter((i) => i.tipo === "despesa")
+        .reduce((acc, i) => acc + Number(i.valor || 0), 0);
+
+      const saldo = entradas - despesas;
+
+      document.getElementById("totalEntradas").textContent = formatarMoeda(entradas);
+      document.getElementById("totalDespesas").textContent = formatarMoeda(despesas);
+
+      const elSaldo = document.getElementById("saldoFinal");
+      elSaldo.textContent = formatarMoeda(saldo);
+      elSaldo.classList.remove("positive", "negative");
+      if (saldo > 0) elSaldo.classList.add("positive");
+      else if (saldo < 0) elSaldo.classList.add("negative");
+    }
+
+    function criarLinhaHTML(item, incluirBotaoNota = false) {
+      const isPedido = item.tipo === "pedido";
+      const badgeClass = isPedido ? "badge-pedido" : "badge-despesa";
+      const badgeTexto = isPedido ? "Entrada • Pedido" : "Saída • Despesa";
+      const valorClass = isPedido ? "val-income" : "val-expense";
+      const sinal = isPedido ? "+" : "-";
+
+      if (isPedido) {
+        const lista = Array.isArray(item.itens) ? item.itens : [];
+        const itensHTML = lista
+          .map(
+            (it) =>
+              `<span class="item-bullet">• <strong>${escaparHTML(it.nome)}</strong>: ${it.qtd} ${it.qtd === 1 ? "maço" : "maços"} × ${formatarMoeda(it.preco)} = <strong>${formatarMoeda(it.subtotal)}</strong></span>`
+          )
+          .join("");
+
+        const botaoNotaHTML = incluirBotaoNota
+          ? `<button type="button" class="btn-note-sm" onclick="abrirNotaPedido('${item.id}')">Nota / Resumo</button>`
+          : "";
+
+        return `
+          <tr>
+            <td>${formatarDataBR(item.data)}</td>
+            <td><span class="badge ${badgeClass}">${badgeTexto}</span></td>
+            <td>
+              <strong>${escaparHTML(item.empresa || "")}</strong>
+              <span class="sub-detail">Ref.: ${escaparHTML(item.pedidoRef || "Pedido")} • ${item.totalMacos || 0} maços</span>
+            </td>
+            <td>${itensHTML}</td>
+            <td class="${valorClass}">
+              ${sinal} ${formatarMoeda(item.valor)}
+              <span class="sub-detail">Estimativa da venda</span>
+            </td>
+            <td>
+              <div class="row-actions">
+                ${botaoNotaHTML}
+                <button type="button" class="btn-edit-sm" onclick="editarLancamento('${item.id}')">Editar</button>
+                <button type="button" class="btn-danger-sm" onclick="excluirLancamento('${item.id}')">Excluir</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }
+
+      return `
+        <tr>
+          <td>${formatarDataBR(item.data)}</td>
+          <td><span class="badge ${badgeClass}">${badgeTexto}</span></td>
+          <td><strong>${escaparHTML(item.titulo || "")}</strong></td>
+          <td>${escaparHTML(item.detalhe || "Despesa")}</td>
+          <td class="${valorClass}">${sinal} ${formatarMoeda(item.valor)}</td>
+          <td>
+            <div class="row-actions">
+              <button type="button" class="btn-edit-sm" onclick="editarLancamento('${item.id}')">Editar</button>
+              <button type="button" class="btn-danger-sm" onclick="excluirLancamento('${item.id}')">Excluir</button>
+            </div>
+          </td>
+        </tr>
+      `;
+    }
+
+    function renderizarLancamentosMes(itensMes) {
+      const tbody = document.getElementById("tabelaLancamentosMes");
+      document.getElementById("contadorLancamentos").textContent =
+        `${itensMes.length} ${itensMes.length === 1 ? "registro" : "registros"}`;
+
+      if (itensMes.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="empty-state">Nenhum lançamento neste mês ainda.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = itensMes.map((item) => criarLinhaHTML(item, true)).join("");
+    }
+
+    function renderizarFluxo() {
+      const itensMes = obterLancamentosDoMes();
+      renderizarResumo(itensMes);
+      renderizarPreviaResumoFechamento(itensMes);
+      renderizarFechamentoEmpresas(itensMes);
+
+      const filtrados =
+        filtroAtual === "todos"
+          ? itensMes
+          : itensMes.filter((item) => item.tipo === filtroAtual);
+
+      const tbody = document.getElementById("tabelaFluxo");
+      if (filtrados.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="empty-state">Nenhum registro encontrado para este filtro no mês selecionado.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = filtrados.map((item) => criarLinhaHTML(item, true)).join("");
+    }
+
+    function renderizarTudo() {
+      const itensMes = obterLancamentosDoMes();
+      renderizarLancamentosMes(itensMes);
+      renderizarFluxo();
+    }
+
+    document.getElementById("btnExportarCSV").addEventListener("click", () => {
+      const itensMes = obterLancamentosDoMes();
+      if (itensMes.length === 0) {
+        mostrarToast("Não há dados no mês para exportar.");
+        return;
+      }
+
+      const linhas = [
+        ["Data", "Tipo", "Empresa", "Ref Pedido", "Itens (Qtd x Preco)", "Total Macos", "Estimativa / Valor Total (R$)"]
+      ];
+
+      itensMes.forEach((item) => {
+        const isPedido = item.tipo === "pedido";
+        if (isPedido) {
+          const lista = Array.isArray(item.itens) ? item.itens : [];
+          const resumoItens = lista
+            .map((it) => `${it.nome} (${it.qtd}x R$ ${Number(it.preco).toFixed(2).replace(".", ",")})`)
+            .join(" | ");
+
+          linhas.push([
+            formatarDataBR(item.data),
+            "Entrada (Pedido)",
+            item.empresa || "",
+            item.pedidoRef || "",
+            resumoItens,
+            String(item.totalMacos || 0),
+            Number(item.valor || 0).toFixed(2).replace(".", ",")
+          ]);
+        } else {
+          linhas.push([
+            formatarDataBR(item.data),
+            "Saida (Despesa)",
+            "",
+            "",
+            `${item.titulo || ""} (${item.detalhe || "Despesa"})`,
+            "",
+            (-Number(item.valor || 0)).toFixed(2).replace(".", ",")
+          ]);
+        }
+      });
+
+      const csvContent = "\uFEFF" + linhas
+        .map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(";"))
+        .join("\n");
+
+      dispararDownloadTXT(`fluxo-hortalicas-${elMonth.value}.csv`, csvContent);
+      mostrarToast("Arquivo CSV exportado!");
+    });
+
+    document.getElementById("btnLimparMes").addEventListener("click", () => {
+      const mesSel = elMonth.value;
+      const qtd = lancamentos.filter((i) => i.data.startsWith(mesSel)).length;
+      if (qtd === 0) {
+        mostrarToast("Este mês já está vazio.");
+        return;
+      }
+      if (confirm(`Deseja realmente apagar todos os ${qtd} lançamento(s) de ${mesSel}?`)) {
+        lancamentos = lancamentos.filter((i) => !i.data.startsWith(mesSel));
+        salvarDados();
+        renderizarTudo();
+        mostrarToast("Lançamentos do mês removidos.");
+      }
+    });
+
+    renderizarEmpresasSalvas();
+    atualizarPreviewItem();
+    renderizarItensRascunho();
+    renderizarTudo();
+  </script>
+</body>
+</html>

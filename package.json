@@ -1,0 +1,21 @@
+{
+  "name": "fluxo-de-caixa-hortalicas",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Aplicativo web (PWA) para controle de vendas de hortaliças, despesas, fechamento por empresa e resumo mensal.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview --host",
+    "deploy": "vercel",
+    "deploy:prod": "vercel --prod"
+  },
+  "devDependencies": {
+    "vercel": "^69.5.1",
+    "vite": "^6.0.0"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.120.1"
+  }
+}

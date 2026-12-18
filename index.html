@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Fluxo de Caixa — Hortaliças e Despesas</title>
+  <meta name="description" content="Aplicativo web para controle de vendas de hortaliças, despesas, fechamento por empresa e resumo mensal." />
+  <meta name="theme-color" content="#15803d" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Fluxo Hortaliças" />
+
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
+
+  <link rel="stylesheet" href="./css/styles.css" />
+</head>
+<body>
+  <div class="container">
+    <header class="app-header">
+      <div class="brand">
+        <img src="./icons/icon.svg" alt="Ícone Fluxo de Caixa Hortaliças" class="brand-icon" width="46" height="46" />
+        <div>
+          <div class="brand-title-row">
+            <h1>Fluxo de Caixa — Hortaliças</h1>
+            <span class="status-pill" id="statusConexao" title="Funciona offline no dispositivo">Online</span>
+          </div>
+          <p>Controle de pedidos, despesas, fechamento por empresa e resumo mensal</p>
+        </div>
+      </div>
+
+      <div class="header-controls">
+        <div class="month-bar">
+          <label for="selectedMonth">Mês:</label>
+          <input type="month" id="selectedMonth" aria-label="Mês de referência" />
+        </div>
+        <button type="button" class="header-btn" id="btnAbrirConfig" title="Backup, restauração e preço padrão">
+          ⚙️ Backup / Config.
+        </button>
+        <button type="button" class="header-btn install-btn hidden" id="btnInstalarApp">
+          📲 Instalar App
+        </button>
+      </div>
+    </header>
+
+    <!-- Navegação em abas para Desktop -->
+    <nav class="tabs" role="tablist" aria-label="Seções do aplicativo">
+      <button type="button" class="tab-btn active" data-tab="entrada" role="tab" aria-selected="true">
+        🌿 Entrada (Pedidos)
+      </button>
+      <button type="button" class="tab-btn" data-tab="saida" role="tab" aria-selected="false">
+        💸 Saída (Despesas)
+      </button>
+      <button type="button" class="tab-btn" data-tab="lancamentos-mes" role="tab" aria-selected="false">
+        📋 Lançamentos do Mês
+        <span class="tab-badge" id="badgeTotalLancamentos">0</span>
+      </button>
+      <button type="button" class="tab-btn" data-tab="fluxo-mes" role="tab" aria-selected="false">
+        📊 Fluxo do Mês
+      </button>
+    </nav>
+
+    <main>
+      <!-- ABA 1: ENTRADA (PEDIDOS) -->
+      <section id="tab-entrada" class="tab-panel active" role="tabpanel">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2 id="tituloFormEntrada">Nova Entrada (Tipo: Pedido)</h2>
+              <span class="card-sub">Adicione os itens de hortaliça para calcular a estimativa automaticamente</span>
+            </div>
+          </div>
+
+          <div id="bannerEditandoEntrada" class="editing-banner hidden">
+            <span>✏️ Você está editando um pedido existente.</span>
+            <button type="button" class="btn-outline btn" style="padding: 5px 10px; font-size: 0.78rem;" id="btnCancelarEdicaoTopoEntrada">Cancelar edição</button>
+          </div>
+
+          <form id="formEntrada">
+            <div class="grid-2-top">
+              <div class="form-group">
+                <label for="entradaData">Data</label>
+                <input type="date" id="entradaData" required />
+              </div>
+              <div class="form-group">
+                <label for="entradaPedidoRef">Nº / Ref. Pedido (opcional)</label>
+                <input type="text" id="entradaPedidoRef" placeholder="Ex.: #015" autocomplete="off" />
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="entradaEmpresa">Nome da Empresa (Cliente)</label>
+              <input
+                type="text"
+                id="entradaEmpresa"
+                list="listaEmpresasSalvas"
+                placeholder="Ex.: Mercado São José"
+                autocomplete="off"
+                required
+              />
+              <datalist id="listaEmpresasSalvas"></datalist>
+              <div class="company-save-bar">
+                <button type="button" class="btn-save-company" id="btnSalvarEmpresa">💾 Salvar empresa</button>
+                <span class="helper-note">Toque em uma empresa salva abaixo para preencher rápido.</span>
+              </div>
+              <div class="saved-companies-chips" id="chipsEmpresasSalvas"></div>
+            </div>
+
+            <div class="items-section">
+              <div class="items-header">
+                <span class="items-title">Lançar Item de Hortaliça</span>
+                <span id="contadorItensRascunho" class="helper-note">0 itens na lista</span>
+              </div>
+
+              <div class="item-composer">
+                <div class="item-grid">
+                  <div class="item-field item-field-nome">
+                    <label for="itemNomeInput">Nome da Hortaliça / Venda</label>
+                    <input
+                      type="text"
+                      id="itemNomeInput"
+                      list="listaHortalicasSugeridas"
+                      placeholder="Ex.: Alface crespa"
+                      autocomplete="off"
+                    />
+                    <datalist id="listaHortalicasSugeridas"></datalist>
+                  </div>
+                  <div class="item-field">
+                    <label for="itemQtdInput">Qtd. (maços)</label>
+                    <input type="number" id="itemQtdInput" step="1" min="1" inputmode="numeric" placeholder="0" />
+                  </div>
+                  <div class="item-field">
+                    <label for="itemPrecoInput">Preço (R$)</label>
+                    <input type="number" id="itemPrecoInput" step="0.01" min="0.01" inputmode="decimal" value="3.50" />
+                  </div>
+                </div>
+
+                <div class="item-actions-bar">
+                  <div class="item-preview-text">
+                    Subtotal do item: <span class="item-preview-val" id="itemSubtotalPreview">R$ 0,00</span>
+                  </div>
+                  <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                    <button type="button" class="btn-cancel-edit-item hidden" id="btnCancelarItemEdit">Cancelar</button>
+                    <button type="button" class="btn-add-item" id="btnSalvarItemRascunho">+ Lançar item</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="draft-items-list" id="listaItensRascunho"></div>
+            </div>
+
+            <div class="estimate-box">
+              <div>
+                <span class="estimate-label">Estimativa Total do Pedido</span>
+                <span class="estimate-sub" id="estimativaDetalhe">0 itens • 0 maços</span>
+              </div>
+              <div class="estimate-right">
+                <div class="estimate-value" id="estimativaValor">R$ 0,00</div>
+                <button type="button" class="btn-reset-estimate" id="btnLimparEstimativa" title="Excluir todos os itens da estimativa">Excluir</button>
+              </div>
+            </div>
+
+            <div class="form-submit-stack">
+              <button type="submit" class="btn btn-income" id="btnSubmitEntrada">+ Registrar Entrada (Pedido)</button>
+              <button type="button" class="btn btn-outline hidden" id="btnCancelarEdicaoLancamento">Cancelar Edição do Lançamento</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- ABA 2: SAÍDA (DESPESAS) -->
+      <section id="tab-saida" class="tab-panel" role="tabpanel">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2 id="tituloFormSaida">Nova Saída (Despesa)</h2>
+              <span class="card-sub">Registre gastos com produção, insumos, entregas ou contas fixas</span>
+            </div>
+          </div>
+
+          <div id="bannerEditandoSaida" class="editing-banner hidden">
+            <span>✏️ Você está editando uma despesa existente.</span>
+            <button type="button" class="btn-outline btn" style="padding: 5px 10px; font-size: 0.78rem;" id="btnCancelarEdicaoTopoSaida">Cancelar edição</button>
+          </div>
+
+          <form id="formSaida">
+            <div class="grid-2-top">
+              <div class="form-group">
+                <label for="saidaData">Data</label>
+                <input type="date" id="saidaData" required />
+              </div>
+              <div class="form-group">
+                <label for="saidaCategoria">Categoria (opcional)</label>
+                <input
+                  type="text"
+                  id="saidaCategoria"
+                  list="listaCategoriasSugeridas"
+                  placeholder="Ex.: Produção, Entrega, Fixa"
+                  autocomplete="off"
+                />
+                <datalist id="listaCategoriasSugeridas">
+                  <option value="Produção"></option>
+                  <option value="Sementes e Mudas"></option>
+                  <option value="Adubo e Insumos"></option>
+                  <option value="Combustível / Entrega"></option>
+                  <option value="Embalagens"></option>
+                  <option value="Água / Energia"></option>
+                  <option value="Fixa"></option>
+                </datalist>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="saidaDescricao">Descrição da Despesa</label>
+              <input type="text" id="saidaDescricao" placeholder="Ex.: Sementes, Adubo, Combustível, Água" required />
+            </div>
+
+            <div class="form-group">
+              <label for="saidaValor">Valor (R$)</label>
+              <input type="number" id="saidaValor" step="0.01" min="0.01" inputmode="decimal" placeholder="0,00" required />
+            </div>
+
+            <div class="form-submit-stack">
+              <button type="submit" class="btn btn-expense" id="btnSubmitSaida">- Registrar Despesa</button>
+              <button type="button" class="btn btn-outline hidden" id="btnCancelarEdicaoSaida">Cancelar Edição da Despesa</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- ABA 3: LANÇAMENTOS DO MÊS -->
+      <section id="tab-lancamentos-mes" class="tab-panel" role="tabpanel">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Lançamentos do Mês Selecionado</h2>
+              <span class="card-sub">Todos os pedidos e despesas registrados em <strong id="labelMesLancamentos">—</strong></span>
+            </div>
+            <span id="contadorLancamentos" class="counter-pill">0 registros</span>
+          </div>
+
+          <div class="search-bar">
+            <input
+              type="search"
+              id="buscaLancamentos"
+              class="search-input"
+              placeholder="Buscar por empresa, hortaliça, ref. ou despesa..."
+              aria-label="Buscar lançamentos do mês"
+            />
+            <div class="filter-group" id="filtrosLancamentosMes">
+              <button type="button" class="filter-btn active" data-filter-mes="todos">Todos</button>
+              <button type="button" class="filter-btn" data-filter-mes="pedido">Pedidos</button>
+              <button type="button" class="filter-btn" data-filter-mes="despesa">Despesas</button>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table class="responsive-table">
+              <thead>
+                <tr>
+                  <th>Data</th>
+                  <th>Tipo</th>
+                  <th>Empresa / Pedido</th>
+                  <th>Itens / Detalhes</th>
+                  <th>Estimativa / Valor</th>
+                  <th>Ações</th>
+                </tr>
+              </thead>
+              <tbody id="tabelaLancamentosMes"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ABA 4: FLUXO DO MÊS -->
+      <section id="tab-fluxo-mes" class="tab-panel" role="tabpanel">
+        <div class="summary-grid">
+          <div class="stat-card stat-income">
+            <div class="stat-label">Entradas (Pedidos)</div>
+            <div class="stat-value income" id="totalEntradas">R$ 0,00</div>
+            <span class="stat-meta" id="metaEntradas">0 pedidos no mês</span>
+          </div>
+          <div class="stat-card stat-expense">
+            <div class="stat-label">Despesas (Saídas)</div>
+            <div class="stat-value expense" id="totalDespesas">R$ 0,00</div>
+            <span class="stat-meta" id="metaDespesas">0 despesas no mês</span>
+          </div>
+          <div class="stat-card stat-balance">
+            <div class="stat-label">Saldo Final do Mês</div>
+            <div class="stat-value" id="saldoFinal">R$ 0,00</div>
+            <span class="stat-meta" id="metaMargem">Resultado líquido</span>
+          </div>
+          <div class="stat-card stat-volume">
+            <div class="stat-label">Total de Maços</div>
+            <div class="stat-value" id="totalMacosMes">0</div>
+            <span class="stat-meta" id="metaTicketMedio">Ticket médio: R$ 0,00</span>
+          </div>
+        </div>
+
+        <!-- Proporção visual Entradas vs Despesas -->
+        <div class="card ratio-card">
+          <div class="card-head" style="margin-bottom: 4px;">
+            <div>
+              <h2>Balanço Visual — <span id="labelMesFluxo">—</span></h2>
+              <span class="card-sub">Comparativo rápido entre faturamento e despesas do período</span>
+            </div>
+          </div>
+          <div class="ratio-track" aria-hidden="true">
+            <div class="ratio-bar-income" id="barraProporcaoEntradas" style="width: 0%;"></div>
+            <div class="ratio-bar-expense" id="barraProporcaoDespesas" style="width: 0%;"></div>
+          </div>
+          <div class="ratio-legend">
+            <span><span class="legend-dot" style="background: #16a34a;"></span>Entradas: <strong id="pctEntradas">0%</strong></span>
+            <span><span class="legend-dot" style="background: #dc2626;"></span>Despesas: <strong id="pctDespesas">0%</strong></span>
+          </div>
+        </div>
+
+        <!-- Resumo geral para salvar/enviar -->
+        <div class="card">
+          <div class="toolbar">
+            <div>
+              <h2 style="margin-bottom: 2px;">Resumo Geral do Fechamento do Mês</h2>
+              <span class="card-sub">Consolidado mensal com entradas, despesas, saldo final e fechamento por empresa</span>
+            </div>
+            <div class="toolbar-actions">
+              <button type="button" class="btn btn-primary" id="btnSalvarResumoFechamentoTXT">💾 Baixar (.TXT)</button>
+              <button type="button" class="btn btn-whatsapp" id="btnWhatsResumoFechamento">WhatsApp</button>
+              <button type="button" class="btn btn-outline" id="btnCopiarResumoFechamento">Copiar</button>
+              <button type="button" class="btn btn-outline" id="btnAbrirModalResumoFechamento">Visualizar / Imprimir</button>
+            </div>
+          </div>
+          <div class="closing-preview-box" id="previaResumoFechamentoMes"></div>
+        </div>
+
+        <!-- Fechamento Mensal por Empresa -->
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Fechamento Mensal por Empresa</h2>
+              <span class="card-sub">Consolida pedidos, maços e estimativa do mês por empresa para envio do resumo</span>
+            </div>
+            <span id="contadorEmpresasFechamento" class="counter-pill">0 empresas</span>
+          </div>
+
+          <div id="graficoEmpresas" class="company-chart hidden" style="margin-bottom: 16px;"></div>
+
+          <div class="table-wrap">
+            <table class="responsive-table">
+              <thead>
+                <tr>
+                  <th>Empresa</th>
+                  <th>Pedidos no Mês</th>
+                  <th>Total de Maços</th>
+                  <th>Fechamento Estimado</th>
+                  <th>Ação</th>
+                </tr>
+              </thead>
+              <tbody id="tabelaFechamentoEmpresas"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Detalhamento filtrável + CSV -->
+        <div class="card">
+          <div class="toolbar">
+            <div class="filter-group" id="filtrosFluxo">
+              <button type="button" class="filter-btn active" data-filter="todos">Todos</button>
+              <button type="button" class="filter-btn" data-filter="pedido">Apenas Pedidos</button>
+              <button type="button" class="filter-btn" data-filter="despesa">Apenas Despesas</button>
+            </div>
+            <div class="toolbar-actions">
+              <button type="button" class="btn btn-outline" id="btnExportarCSV">Exportar CSV</button>
+              <button type="button" class="btn btn-danger-outline" id="btnLimparMes">Limpar Mês</button>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table class="responsive-table">
+              <thead>
+                <tr>
+                  <th>Data</th>
+                  <th>Tipo</th>
+                  <th>Empresa / Pedido</th>
+                  <th>Itens / Detalhes</th>
+                  <th>Estimativa / Valor</th>
+                  <th>Ações</th>
+                </tr>
+              </thead>
+              <tbody id="tabelaFluxo"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      Dados salvos diretamente no <strong>Supabase</strong> • Use <strong>Backup / Config.</strong> para exportar uma cópia de segurança
+    </footer>
+  </div>
+
+  <!-- Barra de navegação inferior para celular (estilo app nativo) -->
+  <nav class="bottom-nav" aria-label="Navegação principal mobile">
+    <button type="button" class="bottom-nav-btn active" data-tab="entrada">
+      <span class="nav-icon" aria-hidden="true">🌿</span>
+      <span>Entrada</span>
+    </button>
+    <button type="button" class="bottom-nav-btn" data-tab="saida">
+      <span class="nav-icon" aria-hidden="true">💸</span>
+      <span>Saída</span>
+    </button>
+    <button type="button" class="bottom-nav-btn" data-tab="lancamentos-mes">
+      <span class="nav-icon" aria-hidden="true">📋</span>
+      <span>Mês</span>
+      <span class="nav-count-dot hidden" id="mobileBadgeLancamentos">0</span>
+    </button>
+    <button type="button" class="bottom-nav-btn" data-tab="fluxo-mes">
+      <span class="nav-icon" aria-hidden="true">📊</span>
+      <span>Fluxo</span>
+    </button>
+  </nav>
+
+  <!-- MODAL: NOTA / FECHAMENTO -->
+  <div class="modal-backdrop" id="modalNota" role="dialog" aria-modal="true" aria-labelledby="modalNotaTitulo">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="modalNotaTitulo">Resumo para o Cliente</h3>
+        <button type="button" class="btn-close-modal" id="btnFecharModalNota">✕ Fechar</button>
+      </div>
+      <div class="receipt-box" id="conteudoNotaTexto"></div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-whatsapp" id="btnWhatsNota">Enviar no WhatsApp</button>
+        <button type="button" class="btn btn-primary" id="btnCopiarNota">Copiar Texto</button>
+        <button type="button" class="btn btn-outline" id="btnCompartilharNota">Compartilhar</button>
+        <button type="button" class="btn btn-outline" id="btnBaixarNotaTXT">Baixar (.TXT)</button>
+        <button type="button" class="btn btn-outline" id="btnImprimirNota">Imprimir / PDF</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: BACKUP E CONFIGURAÇÕES -->
+  <div class="modal-backdrop" id="modalConfig" role="dialog" aria-modal="true" aria-labelledby="modalConfigTitulo">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="modalConfigTitulo">Backup e Configurações</h3>
+        <button type="button" class="btn-close-modal" id="btnFecharModalConfig">✕ Fechar</button>
+      </div>
+
+      <div class="stats-mini-grid">
+        <div class="stat-mini">
+          <strong id="statTotalRegistros">0</strong>
+          <span>Lançamentos</span>
+        </div>
+        <div class="stat-mini">
+          <strong id="statTotalEmpresas">0</strong>
+          <span>Empresas salvas</span>
+        </div>
+        <div class="stat-mini">
+          <strong id="statTotalMeses">0</strong>
+          <span>Meses</span>
+        </div>
+      </div>
+
+      <div class="settings-section" id="secaoSupabaseConfig">
+        <h4>☁️ Banco de dados (Supabase)</h4>
+        <p id="textoStatusSupabase">Carregando dados do Supabase...</p>
+        <div class="settings-inline">
+          <button type="button" class="btn btn-outline hidden" id="btnSincronizarAgora">🔄 Recarregar do Supabase</button>
+        </div>
+      </div>
+
+      <div class="settings-section">
+        <h4>💲 Preço padrão do maço</h4>
+        <p>Valor preenchido automaticamente ao lançar um novo item de hortaliça.</p>
+        <div class="settings-inline">
+          <input type="number" id="inputPrecoPadrao" step="0.01" min="0.01" inputmode="decimal" />
+          <button type="button" class="btn btn-primary" id="btnSalvarPrecoPadrao">Salvar preço</button>
+        </div>
+      </div>
+
+      <div class="settings-section">
+        <h4>💾 Backup completo (.JSON)</h4>
+        <p>Exporte todos os seus pedidos, despesas, empresas e configurações para guardar em segurança ou transferir para outro celular/computador.</p>
+        <div class="settings-inline">
+          <button type="button" class="btn btn-primary" id="btnExportarBackupJSON">Baixar Backup (.JSON)</button>
+          <button type="button" class="btn btn-outline" id="btnImportarBackupJSON">Restaurar Backup (.JSON)</button>
+          <input type="file" id="inputArquivoBackup" class="file-input-hidden" accept="application/json,.json" />
+        </div>
+      </div>
+
+      <div class="settings-section" style="border-color: var(--expense-border); background: #fef2f2;">
+        <h4 style="color: var(--expense);">⚠️ Zona de segurança</h4>
+        <p>Apaga todos os lançamentos salvos no Supabase de todos os meses. Faça um backup antes.</p>
+        <button type="button" class="btn btn-danger-outline" id="btnApagarTodosDados">Apagar todos os lançamentos</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

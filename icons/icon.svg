@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Fluxo de Caixa Hortaliças">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#15803d" />
+      <stop offset="100%" stop-color="#0f766e" />
+    </linearGradient>
+    <linearGradient id="leaf" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#bbf7d0" />
+      <stop offset="100%" stop-color="#4ade80" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)" />
+  <rect x="64" y="292" width="66" height="128" rx="16" fill="#dcfce7" opacity="0.88" />
+  <rect x="158" y="236" width="66" height="184" rx="16" fill="#bbf7d0" opacity="0.95" />
+  <rect x="252" y="268" width="66" height="152" rx="16" fill="#dcfce7" opacity="0.88" />
+  <rect x="346" y="180" width="66" height="240" rx="16" fill="#ffffff" />
+  <path d="M120 198 C120 116, 206 76, 280 96 C268 172, 202 222, 120 198 Z" fill="url(#leaf)" />
+  <path d="M132 192 Q204 148 266 108" fill="none" stroke="#15803d" stroke-width="10" stroke-linecap="round" />
+  <path d="M276 156 C308 100, 368 82, 412 96 C400 148, 344 180, 276 156 Z" fill="#fef08a" opacity="0.95" />
+  <circle cx="379" cy="126" r="10" fill="#15803d" opacity="0.7" />
+</svg>
