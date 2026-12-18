@@ -37,8 +37,8 @@
           <label for="selectedMonth">Mês:</label>
           <input type="month" id="selectedMonth" aria-label="Mês de referência" />
         </div>
-        <button type="button" class="header-btn" id="btnAbrirConfig" title="Backup, restauração e preço padrão">
-          ⚙️ Backup / Config.
+        <button type="button" class="header-btn" id="btnAbrirConfig" title="Configurações do aplicativo">
+          ⚙️ Configurações
         </button>
         <button type="button" class="header-btn install-btn hidden" id="btnInstalarApp">
           📲 Instalar App
@@ -397,7 +397,7 @@
     </main>
 
     <footer class="app-footer">
-      Dados salvos diretamente no <strong>Supabase</strong> • Use <strong>Backup / Config.</strong> para exportar uma cópia de segurança
+      Fluxo de Caixa — Hortaliças e Despesas
     </footer>
   </div>
 
@@ -440,11 +440,11 @@
     </div>
   </div>
 
-  <!-- MODAL: BACKUP E CONFIGURAÇÕES -->
+  <!-- MODAL: CONFIGURAÇÕES -->
   <div class="modal-backdrop" id="modalConfig" role="dialog" aria-modal="true" aria-labelledby="modalConfigTitulo">
     <div class="modal-card">
       <div class="modal-header">
-        <h3 id="modalConfigTitulo">Backup e Configurações</h3>
+        <h3 id="modalConfigTitulo">Configurações</h3>
         <button type="button" class="btn-close-modal" id="btnFecharModalConfig">✕ Fechar</button>
       </div>
 
@@ -463,14 +463,6 @@
         </div>
       </div>
 
-      <div class="settings-section" id="secaoSupabaseConfig">
-        <h4>☁️ Banco de dados (Supabase)</h4>
-        <p id="textoStatusSupabase">Carregando dados do Supabase...</p>
-        <div class="settings-inline">
-          <button type="button" class="btn btn-outline hidden" id="btnSincronizarAgora">🔄 Recarregar do Supabase</button>
-        </div>
-      </div>
-
       <div class="settings-section">
         <h4>💲 Preço padrão do maço</h4>
         <p>Valor preenchido automaticamente ao lançar um novo item de hortaliça.</p>
@@ -480,19 +472,9 @@
         </div>
       </div>
 
-      <div class="settings-section">
-        <h4>💾 Backup completo (.JSON)</h4>
-        <p>Exporte todos os seus pedidos, despesas, empresas e configurações para guardar em segurança ou transferir para outro celular/computador.</p>
-        <div class="settings-inline">
-          <button type="button" class="btn btn-primary" id="btnExportarBackupJSON">Baixar Backup (.JSON)</button>
-          <button type="button" class="btn btn-outline" id="btnImportarBackupJSON">Restaurar Backup (.JSON)</button>
-          <input type="file" id="inputArquivoBackup" class="file-input-hidden" accept="application/json,.json" />
-        </div>
-      </div>
-
       <div class="settings-section" style="border-color: var(--expense-border); background: #fef2f2;">
         <h4 style="color: var(--expense);">⚠️ Zona de segurança</h4>
-        <p>Apaga todos os lançamentos salvos no Supabase de todos os meses. Faça um backup antes.</p>
+        <p>Apaga todos os lançamentos salvos de todos os meses.</p>
         <button type="button" class="btn btn-danger-outline" id="btnApagarTodosDados">Apagar todos os lançamentos</button>
       </div>
     </div>

@@ -14,10 +14,6 @@ import {
   slugifyArquivo
 } from "./formatters.js";
 import {
-  criarPayloadBackup,
-  interpretarPayloadBackup
-} from "./storage.js";
-import {
   abrirWhatsAppComTexto,
   copiarTextoSeguro,
   dispararDownloadArquivo,
@@ -34,7 +30,6 @@ import {
   deletarLancamentoNuvem,
   deletarLancamentosMesNuvem,
   deletarTodosLancamentosNuvem,
-  enviarDadosLocaisParaNuvem,
   inserirEmpresaNuvem,
   salvarConfiguracoesNuvem,
   upsertLancamentoNuvem
@@ -140,47 +135,29 @@ function fecharModal(modalEl) {
   }
 }
 
-// Helper: exige Supabase online e configurado antes de gravar/apagar
+// Helper: exige conexão online e banco configurado antes de gravar/apagar
 async function executarOperacaoSupabase(fn, acaoTexto = "salvar") {
   if (!isSupabaseConfigured) {
-    mostrarToast("Supabase não configurado. Preencha .env.local e execute supabase/schema.sql.");
+    mostrarToast("Banco de dados não configurado.");
     return false;
   }
   if (!navigator.onLine) {
-    mostrarToast("Sem internet. Conecte-se para salvar no Supabase.");
+    mostrarToast("Sem internet. Conecte-se para salvar.");
     return false;
   }
   try {
     await fn();
     return true;
   } catch (err) {
-    console.warn(`Falha ao ${acaoTexto} no Supabase:`, err);
-    mostrarToast(`Erro ao ${acaoTexto} no Supabase: ${err?.message || "verifique o schema SQL"}`);
+    console.warn(`Falha ao ${acaoTexto} no banco de dados:`, err);
+    mostrarToast(`Erro ao ${acaoTexto}: ${err?.message || "tente novamente"}`);
     return false;
   }
-}
-
-function atualizarUISupabase() {
-  const textoStatus = document.getElementById("textoStatusSupabase");
-  const btnSync = document.getElementById("btnSincronizarAgora");
-
-  if (!isSupabaseConfigured) {
-    textoStatus.textContent =
-      "Supabase ainda não configurado. Preencha VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY no arquivo .env.local (e nas variáveis da Vercel) e execute supabase/schema.sql.";
-    btnSync.classList.add("hidden");
-    return;
-  }
-
-  textoStatus.textContent = sincronizandoNuvem
-    ? "Carregando dados diretamente do Supabase..."
-    : "Conectado ao Supabase (modo pessoal). Todos os dados são salvos diretamente no banco de dados (não localmente).";
-  btnSync.classList.remove("hidden");
 }
 
 async function sincronizarDaNuvem(silencioso = false) {
   if (!isSupabaseConfigured || sincronizandoNuvem) return;
   sincronizandoNuvem = true;
-  atualizarUISupabase();
 
   try {
     const remoto = await buscarDadosDaNuvem();
@@ -199,14 +176,15 @@ async function sincronizarDaNuvem(silencioso = false) {
     atualizarEstatisticasModalConfig();
 
     if (!silencioso) {
-      mostrarToast(`Dados atualizados! ${lancamentos.length} lançamento(s) no Supabase.`);
+      mostrarToast(`Dados atualizados! ${lancamentos.length} lançamento(s) carregado(s).`);
     }
   } catch (err) {
-    console.warn("Erro ao carregar dados do Supabase:", err);
-    mostrarToast(`Erro ao carregar do Supabase: ${err.message || "execute o novo supabase/schema.sql"}`);
+    console.warn("Erro ao carregar dados da nuvem:", err);
+    if (!silencioso) {
+      mostrarToast(`Erro ao carregar dados: ${err.message || "verifique a conexão"}`);
+    }
   } finally {
     sincronizandoNuvem = false;
-    atualizarUISupabase();
   }
 }
 
@@ -1252,11 +1230,7 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
-// Controles da Nuvem (Supabase direto — única fonte de dados)
-document.getElementById("btnSincronizarAgora").addEventListener("click", () => {
-  sincronizarDaNuvem(false);
-});
-
+// Configurações
 document.getElementById("btnSalvarPrecoPadrao").addEventListener("click", async () => {
   const valor = arredondarMoeda(parseFloat(document.getElementById("inputPrecoPadrao").value));
   if (!Number.isFinite(valor) || valor <= 0) {
@@ -1272,56 +1246,7 @@ document.getElementById("btnSalvarPrecoPadrao").addEventListener("click", async 
     elItemPreco.value = config.precoPadraoMaco.toFixed(2);
     atualizarPreviewItem();
   }
-  mostrarToast(`Preço padrão salvo no Supabase: ${formatarMoeda(config.precoPadraoMaco)}!`);
-});
-
-document.getElementById("btnExportarBackupJSON").addEventListener("click", () => {
-  const payload = criarPayloadBackup({ lancamentos, empresasSalvas, config });
-  const json = JSON.stringify(payload, null, 2);
-  dispararDownloadArquivo(
-    `backup-fluxo-hortalicas-${obterDataHojeLocalISO()}.json`,
-    json,
-    "application/json;charset=utf-8;"
-  );
-  mostrarToast("Backup (.JSON) baixado com sucesso!");
-});
-
-const elInputArquivoBackup = document.getElementById("inputArquivoBackup");
-document.getElementById("btnImportarBackupJSON").addEventListener("click", () => {
-  elInputArquivoBackup.value = "";
-  elInputArquivoBackup.click();
-});
-
-elInputArquivoBackup.addEventListener("change", async (e) => {
-  const file = e.target.files?.[0];
-  if (!file) return;
-
-  try {
-    const texto = await file.text();
-    const parsed = JSON.parse(texto);
-    const importado = interpretarPayloadBackup(parsed);
-
-    const substituir = confirm(
-      `Backup encontrado: ${importado.lancamentos.length} lançamento(s) e ${importado.empresasSalvas.length} empresa(s).\n\nClique em OK para MESCLAR com os dados atuais (recomendado).\nClique em Cancelar se quiser cancelar a importação.`
-    );
-    if (!substituir) return;
-
-    const ok = await executarOperacaoSupabase(
-      () =>
-        enviarDadosLocaisParaNuvem({
-          lancamentos: importado.lancamentos,
-          empresasSalvas: importado.empresasSalvas,
-          config: importado.config || config
-        }),
-      "restaurar backup"
-    );
-    if (!ok) return;
-
-    await sincronizarDaNuvem(true);
-    mostrarToast("Backup importado e salvo no Supabase!");
-  } catch (err) {
-    mostrarToast(`Erro ao restaurar backup: ${err.message || "arquivo inválido"}`);
-  }
+  mostrarToast(`Preço padrão atualizado: ${formatarMoeda(config.precoPadraoMaco)}!`);
 });
 
 document.getElementById("btnApagarTodosDados").addEventListener("click", async () => {
@@ -1329,9 +1254,9 @@ document.getElementById("btnApagarTodosDados").addEventListener("click", async (
     mostrarToast("Não há lançamentos para apagar.");
     return;
   }
-  const ok1 = confirm(`Atenção! Isso vai apagar TODOS os ${lancamentos.length} lançamentos salvos no Supabase de todos os meses.`);
+  const ok1 = confirm(`Atenção! Isso vai apagar TODOS os ${lancamentos.length} lançamentos salvos de todos os meses.`);
   if (!ok1) return;
-  const ok2 = confirm("Tem certeza absoluta? Esta ação não pode ser desfeita sem um backup.");
+  const ok2 = confirm("Tem certeza absoluta? Esta ação não pode ser desfeita.");
   if (!ok2) return;
 
   const ok = await executarOperacaoSupabase(() => deletarTodosLancamentosNuvem(), "apagar lançamentos");
@@ -1343,7 +1268,7 @@ document.getElementById("btnApagarTodosDados").addEventListener("click", async (
   renderizarSugestoesHortalicas();
   renderizarTudo();
   atualizarEstatisticasModalConfig();
-  mostrarToast("Todos os lançamentos foram apagados do Supabase.");
+  mostrarToast("Todos os lançamentos foram apagados.");
 });
 
 // Status Online/Offline
@@ -1408,8 +1333,7 @@ if (abaInicial) {
   renderizarTudo();
 }
 
-// Inicialização da sincronização automática com Supabase (modo pessoal, sem login)
-atualizarUISupabase();
+// Inicialização do carregamento automático de dados
 if (isSupabaseConfigured && navigator.onLine) {
   sincronizarDaNuvem(true);
 }
