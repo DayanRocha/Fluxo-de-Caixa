@@ -60,7 +60,6 @@ const elEntradaDataPagamento = document.getElementById("entradaDataPagamento");
 const elEntradaPedidoRef = document.getElementById("entradaPedidoRef");
 const elEntradaEmpresa = document.getElementById("entradaEmpresa");
 const elSaidaData = document.getElementById("saidaData");
-const elSaidaCategoria = document.getElementById("saidaCategoria");
 const elSaidaDescricao = document.getElementById("saidaDescricao");
 const elSaidaValor = document.getElementById("saidaValor");
 const elItemNome = document.getElementById("itemNomeInput");
@@ -69,6 +68,7 @@ const elItemPreco = document.getElementById("itemPrecoInput");
 const elBuscaLancamentos = document.getElementById("buscaLancamentos");
 const elModalNota = document.getElementById("modalNota");
 const elModalConfig = document.getElementById("modalConfig");
+const elModalInstalar = document.getElementById("modalInstalar");
 const elToast = document.getElementById("toast");
 const elStatusConexao = document.getElementById("statusConexao");
 const elBtnInstalarApp = document.getElementById("btnInstalarApp");
@@ -146,7 +146,8 @@ function fecharModal(modalEl) {
   modalEl.classList.remove("open");
   if (
     !elModalNota.classList.contains("open") &&
-    !elModalConfig.classList.contains("open")
+    !elModalConfig.classList.contains("open") &&
+    !elModalInstalar.classList.contains("open")
   ) {
     document.body.style.overflow = "";
   }
@@ -542,7 +543,6 @@ function editarLancamento(id) {
     ativarAba("saida");
     elSaidaData.value = item.data || dataHojeISO;
     elSaidaDescricao.value = item.titulo || "";
-    elSaidaCategoria.value = item.detalhe && item.detalhe !== "Despesa" ? item.detalhe : "";
     elSaidaValor.value = Number(item.valor || 0).toFixed(2);
 
     document.getElementById("tituloFormSaida").textContent = "Editando Saída (Despesa)";
@@ -1216,7 +1216,6 @@ document.getElementById("formSaida").addEventListener("submit", async (e) => {
   e.preventDefault();
   const data = elSaidaData.value;
   const descricao = elSaidaDescricao.value.trim();
-  const categoria = elSaidaCategoria.value.trim();
   const valor = arredondarMoeda(parseFloat(elSaidaValor.value));
 
   if (!data || !descricao || !Number.isFinite(valor) || valor <= 0) {
@@ -1235,7 +1234,7 @@ document.getElementById("formSaida").addEventListener("submit", async (e) => {
       tipo: "despesa",
       data,
       titulo: descricao,
-      detalhe: categoria || "Despesa",
+      detalhe: "Despesa",
       valor
     };
 
@@ -1417,6 +1416,9 @@ document.addEventListener("keydown", (e) => {
     if (elModalConfig.classList.contains("open")) {
       fecharModal(elModalConfig);
     }
+    if (elModalInstalar.classList.contains("open")) {
+      fecharModal(elModalInstalar);
+    }
   }
 });
 
@@ -1465,7 +1467,23 @@ document.getElementById("btnApagarTodosDados").addEventListener("click", async (
 window.addEventListener("online", atualizarStatusConexao);
 window.addEventListener("offline", atualizarStatusConexao);
 
-// Prompt de instalação PWA
+// Prompt e instruções de instalação PWA (iPhone e Android)
+const isAppInstalado =
+  window.matchMedia("(display-mode: standalone)").matches ||
+  window.navigator.standalone === true;
+const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+const isAndroid = /Android/i.test(navigator.userAgent);
+
+function abrirModalInstalar() {
+  document.getElementById("guiaInstallIOS").classList.toggle("highlight", isIOS);
+  document.getElementById("guiaInstallAndroid").classList.toggle("highlight", isAndroid || !isIOS);
+  abrirModal(elModalInstalar);
+}
+
+if (!isAppInstalado) {
+  elBtnInstalarApp.classList.remove("hidden");
+}
+
 window.addEventListener("beforeinstallprompt", (e) => {
   e.preventDefault();
   deferredInstallPrompt = e;
@@ -1475,17 +1493,31 @@ window.addEventListener("beforeinstallprompt", (e) => {
 window.addEventListener("appinstalled", () => {
   deferredInstallPrompt = null;
   elBtnInstalarApp.classList.add("hidden");
+  fecharModal(elModalInstalar);
   mostrarToast("Aplicativo instalado com sucesso!");
 });
 
 elBtnInstalarApp.addEventListener("click", async () => {
-  if (!deferredInstallPrompt) return;
-  deferredInstallPrompt.prompt();
-  const { outcome } = await deferredInstallPrompt.userChoice;
-  if (outcome === "accepted") {
-    elBtnInstalarApp.classList.add("hidden");
+  if (deferredInstallPrompt) {
+    deferredInstallPrompt.prompt();
+    const { outcome } = await deferredInstallPrompt.userChoice;
+    if (outcome === "accepted") {
+      elBtnInstalarApp.classList.add("hidden");
+    }
+    deferredInstallPrompt = null;
+    return;
   }
-  deferredInstallPrompt = null;
+  abrirModalInstalar();
+});
+
+document.getElementById("btnFecharModalInstalar").addEventListener("click", () => {
+  fecharModal(elModalInstalar);
+});
+
+elModalInstalar.addEventListener("click", (e) => {
+  if (e.target === elModalInstalar) {
+    fecharModal(elModalInstalar);
+  }
 });
 
 // Registro do Service Worker (desativado apenas no servidor de dev do Vite para não atrapalhar o hot reload)

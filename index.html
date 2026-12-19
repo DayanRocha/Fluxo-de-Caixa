@@ -217,34 +217,14 @@
                 <input type="date" id="saidaData" required />
               </div>
               <div class="form-group">
-                <label for="saidaCategoria">Categoria (opcional)</label>
-                <input
-                  type="text"
-                  id="saidaCategoria"
-                  list="listaCategoriasSugeridas"
-                  placeholder="Ex.: Produção, Entrega, Fixa"
-                  autocomplete="off"
-                />
-                <datalist id="listaCategoriasSugeridas">
-                  <option value="Produção"></option>
-                  <option value="Sementes e Mudas"></option>
-                  <option value="Adubo e Insumos"></option>
-                  <option value="Combustível / Entrega"></option>
-                  <option value="Embalagens"></option>
-                  <option value="Água / Energia"></option>
-                  <option value="Fixa"></option>
-                </datalist>
+                <label for="saidaValor">Valor (R$)</label>
+                <input type="number" id="saidaValor" step="0.01" min="0.01" inputmode="decimal" placeholder="0,00" required />
               </div>
             </div>
 
             <div class="form-group">
               <label for="saidaDescricao">Descrição da Despesa</label>
               <input type="text" id="saidaDescricao" placeholder="Ex.: Sementes, Adubo, Combustível, Água" required />
-            </div>
-
-            <div class="form-group">
-              <label for="saidaValor">Valor (R$)</label>
-              <input type="number" id="saidaValor" step="0.01" min="0.01" inputmode="decimal" placeholder="0,00" required />
             </div>
 
             <div class="form-submit-stack">
@@ -507,6 +487,40 @@
         <h4 style="color: var(--expense);">⚠️ Zona de segurança</h4>
         <p>Apaga todos os lançamentos salvos de todos os meses.</p>
         <button type="button" class="btn btn-danger-outline" id="btnApagarTodosDados">Apagar todos os lançamentos</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: INSTALAR ATALHO NO CELULAR -->
+  <div class="modal-backdrop" id="modalInstalar" role="dialog" aria-modal="true" aria-labelledby="modalInstalarTitulo">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="modalInstalarTitulo">📲 Adicionar à Tela Inicial</h3>
+        <button type="button" class="btn-close-modal" id="btnFecharModalInstalar">✕ Fechar</button>
+      </div>
+
+      <p class="helper-note" style="margin-bottom: 12px;">
+        Adicione o <strong>Ricca Hortaliças</strong> como ícone na tela inicial do seu celular para abrir direto como um aplicativo.
+      </p>
+
+      <div class="install-guide-card" id="guiaInstallIOS">
+        <h4>🍎 iPhone / iPad (Safari)</h4>
+        <ol class="install-steps">
+          <li>Abra este site no navegador <strong>Safari</strong>.</li>
+          <li>Toque no ícone <strong>Compartilhar</strong> (quadrado com seta para cima) na barra inferior.</li>
+          <li>Role para baixo e toque em <strong>Adicionar à Tela de Início</strong>.</li>
+          <li>Toque em <strong>Adicionar</strong> no canto superior direito.</li>
+        </ol>
+      </div>
+
+      <div class="install-guide-card" id="guiaInstallAndroid">
+        <h4>🤖 Android (Chrome)</h4>
+        <ol class="install-steps">
+          <li>Abra este site no navegador <strong>Google Chrome</strong>.</li>
+          <li>Toque no menu <strong>⋮</strong> (três pontinhos) no canto superior direito.</li>
+          <li>Toque em <strong>Instalar aplicativo</strong> ou <strong>Adicionar à tela inicial</strong>.</li>
+          <li>Confirme tocando em <strong>Instalar</strong> / <strong>Adicionar</strong>.</li>
+        </ol>
       </div>
     </div>
   </div>
