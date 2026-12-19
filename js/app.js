@@ -43,6 +43,7 @@ let config = { precoPadraoMaco: DEFAULT_PRICE_MACO };
 let itensRascunho = [];
 let itemRascunhoEditIndex = null;
 let lancamentoEditandoId = null;
+let entradaPago = true;
 let filtroFluxo = "todos";
 let filtroLancamentosMes = "todos";
 let termoBusca = "";
@@ -54,6 +55,7 @@ let sincronizandoNuvem = false;
 // Elementos principais
 const elMonth = document.getElementById("selectedMonth");
 const elEntradaData = document.getElementById("entradaData");
+const elEntradaDataPagamento = document.getElementById("entradaDataPagamento");
 const elEntradaPedidoRef = document.getElementById("entradaPedidoRef");
 const elEntradaEmpresa = document.getElementById("entradaEmpresa");
 const elSaidaData = document.getElementById("saidaData");
@@ -76,8 +78,22 @@ const dataHojeISO = obterDataHojeLocalISO();
 
 elMonth.value = mesAtual;
 elEntradaData.value = dataHojeISO;
+elEntradaDataPagamento.value = dataHojeISO;
 elSaidaData.value = dataHojeISO;
 elItemPreco.value = config.precoPadraoMaco.toFixed(2);
+
+function atualizarStatusPagamentoUI(pago) {
+  entradaPago = Boolean(pago);
+  document.getElementById("btnStatusPago").classList.toggle("active", entradaPago);
+  document.getElementById("btnStatusPendente").classList.toggle("active", !entradaPago);
+  document.getElementById("grupoDataPagamento").classList.toggle("hidden", !entradaPago);
+  document.getElementById("hintStatusPagamento").textContent = entradaPago
+    ? "Entra no saldo do caixa imediatamente"
+    : "Fica como pedido a receber (não entra no caixa ainda)";
+  if (entradaPago && !elEntradaDataPagamento.value) {
+    elEntradaDataPagamento.value = elEntradaData.value || dataHojeISO;
+  }
+}
 
 // Utilitários de UI
 function mostrarToast(msg) {
@@ -404,6 +420,8 @@ function adicionarOuAtualizarItemRascunho() {
 function resetarFormularioEntrada(dataMantida) {
   document.getElementById("formEntrada").reset();
   elEntradaData.value = dataMantida;
+  elEntradaDataPagamento.value = dataMantida;
+  atualizarStatusPagamentoUI(true);
   itensRascunho = [];
   lancamentoEditandoId = null;
   document.getElementById("tituloFormEntrada").textContent = "Nova Entrada (Tipo: Pedido)";
@@ -436,6 +454,9 @@ function editarLancamento(id) {
     elEntradaData.value = item.data || dataHojeISO;
     elEntradaEmpresa.value = item.empresa || "";
     elEntradaPedidoRef.value = item.pedidoRef && item.pedidoRef !== "Pedido" ? item.pedidoRef : "";
+    const isPago = item.pago !== false;
+    elEntradaDataPagamento.value = isPago ? (item.dataPagamento || item.data || dataHojeISO) : (item.data || dataHojeISO);
+    atualizarStatusPagamentoUI(isPago);
 
     itensRascunho = Array.isArray(item.itens)
       ? item.itens.map((it) => {
@@ -492,6 +513,32 @@ async function excluirLancamento(id) {
   renderizarSugestoesHortalicas();
   renderizarTudo();
   mostrarToast("Lançamento excluído do Supabase.");
+}
+
+async function alternarPagamentoPedido(id) {
+  const item = lancamentos.find((i) => i.id === id && i.tipo === "pedido");
+  if (!item) return;
+
+  const novoPago = item.pago === false;
+  const atualizado = {
+    ...item,
+    pago: novoPago,
+    dataPagamento: novoPago ? obterDataHojeLocalISO() : null
+  };
+
+  const ok = await executarOperacaoSupabase(
+    () => upsertLancamentoNuvem(atualizado),
+    "atualizar pagamento"
+  );
+  if (!ok) return;
+
+  lancamentos = lancamentos.map((l) => (l.id === id ? atualizado : l));
+  renderizarTudo();
+  mostrarToast(
+    novoPago
+      ? `Pedido de "${item.empresa}" marcado como PAGO (entrou no caixa)!`
+      : `Pedido de "${item.empresa}" marcado como A RECEBER.`
+  );
 }
 
 // Modais de Nota e Fechamento
@@ -583,11 +630,28 @@ function criarLinhaHTML(item) {
           `<span class="item-bullet">• <strong>${escaparHTML(it.nome)}</strong>: ${formatarMacos(it.qtd)} × ${formatarMoeda(it.preco)} = <strong>${formatarMoeda(it.subtotal)}</strong></span>`
       )
       .join("");
+    const pago = item.pago !== false;
+    const statusBadgeHTML = pago
+      ? `<span class="badge badge-pago">✅ Pago</span>`
+      : `<span class="badge badge-pendente">⏳ A receber</span>`;
+    const subValorTexto = pago
+      ? (item.dataPagamento && item.dataPagamento !== item.data
+          ? `Pago em ${formatarDataBR(item.dataPagamento)}`
+          : "Entrou no caixa")
+      : "Não entrou no caixa";
+    const botaoPagarHTML = pago
+      ? `<button type="button" class="btn-edit-sm" data-action="alternar-pagamento" data-id="${escaparHTML(item.id)}">Marcar A receber</button>`
+      : `<button type="button" class="btn-pay-sm" data-action="alternar-pagamento" data-id="${escaparHTML(item.id)}">✅ Marcar Pago</button>`;
 
     return `
       <tr>
         <td data-label="Data">${formatarDataBR(item.data)}</td>
-        <td data-label="Tipo"><span class="badge ${badgeClass}">${badgeTexto}</span></td>
+        <td data-label="Tipo">
+          <div style="display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end;">
+            <span class="badge ${badgeClass}">${badgeTexto}</span>
+            ${statusBadgeHTML}
+          </div>
+        </td>
         <td data-label="Empresa">
           <div>
             <strong>${escaparHTML(item.empresa || "")}</strong>
@@ -595,14 +659,15 @@ function criarLinhaHTML(item) {
           </div>
         </td>
         <td data-label="Itens" class="cell-block">${itensHTML}</td>
-        <td data-label="Estimativa" class="${valorClass}">
+        <td data-label="Estimativa" class="${pago ? valorClass : "val-pending"}">
           <div>
             ${sinal} ${formatarMoeda(item.valor)}
-            <span class="sub-detail">Estimativa da venda</span>
+            <span class="sub-detail">${subValorTexto}</span>
           </div>
         </td>
         <td class="cell-actions">
           <div class="row-actions">
+            ${botaoPagarHTML}
             <button type="button" class="btn-note-sm" data-action="nota-pedido" data-id="${escaparHTML(item.id)}">Nota / Resumo</button>
             <button type="button" class="btn-edit-sm" data-action="editar-lancamento" data-id="${escaparHTML(item.id)}">Editar</button>
             <button type="button" class="btn-danger-sm" data-action="excluir-lancamento" data-id="${escaparHTML(item.id)}">Excluir</button>
@@ -642,7 +707,9 @@ function renderizarLancamentosMes(itensMes) {
 
   const termo = normalizarTexto(termoBusca);
   const filtrados = itensMes.filter((item) => {
-    if (filtroLancamentosMes !== "todos" && item.tipo !== filtroLancamentosMes) {
+    if (filtroLancamentosMes === "pendente") {
+      if (item.tipo !== "pedido" || item.pago !== false) return false;
+    } else if (filtroLancamentosMes !== "todos" && item.tipo !== filtroLancamentosMes) {
       return false;
     }
     return correspondeBusca(item, termo);
@@ -665,21 +732,31 @@ function renderizarLancamentosMes(itensMes) {
 
 function renderizarResumo(itensMes) {
   const pedidos = itensMes.filter((i) => i.tipo === "pedido");
+  const pedidosPagos = pedidos.filter((i) => i.pago !== false);
+  const pedidosPendentes = pedidos.filter((i) => i.pago === false);
   const despesas = itensMes.filter((i) => i.tipo === "despesa");
 
-  const entradas = arredondarMoeda(
-    pedidos.reduce((acc, i) => acc + Number(i.valor || 0), 0)
+  const entradasPagas = arredondarMoeda(
+    pedidosPagos.reduce((acc, i) => acc + Number(i.valor || 0), 0)
+  );
+  const totalAReceber = arredondarMoeda(
+    pedidosPendentes.reduce((acc, i) => acc + Number(i.valor || 0), 0)
   );
   const totalDespesas = arredondarMoeda(
     despesas.reduce((acc, i) => acc + Number(i.valor || 0), 0)
   );
-  const saldo = arredondarMoeda(entradas - totalDespesas);
+  const saldo = arredondarMoeda(entradasPagas - totalDespesas);
   const totalMacos = pedidos.reduce((acc, i) => acc + Number(i.totalMacos || 0), 0);
-  const ticketMedio = pedidos.length > 0 ? entradas / pedidos.length : 0;
+  const totalVendido = arredondarMoeda(entradasPagas + totalAReceber);
+  const ticketMedio = pedidos.length > 0 ? totalVendido / pedidos.length : 0;
 
-  document.getElementById("totalEntradas").textContent = formatarMoeda(entradas);
+  document.getElementById("totalEntradas").textContent = formatarMoeda(entradasPagas);
   document.getElementById("metaEntradas").textContent =
-    `${pedidos.length} ${pedidos.length === 1 ? "pedido no mês" : "pedidos no mês"}`;
+    `${pedidosPagos.length} ${pedidosPagos.length === 1 ? "pedido pago no mês" : "pedidos pagos no mês"}`;
+
+  document.getElementById("totalAReceber").textContent = formatarMoeda(totalAReceber);
+  document.getElementById("metaAReceber").textContent =
+    `${pedidosPendentes.length} ${pedidosPendentes.length === 1 ? "pedido em aberto" : "pedidos em aberto"}`;
 
   document.getElementById("totalDespesas").textContent = formatarMoeda(totalDespesas);
   document.getElementById("metaDespesas").textContent =
@@ -691,18 +768,18 @@ function renderizarResumo(itensMes) {
   if (saldo > 0) elSaldo.classList.add("positive");
   else if (saldo < 0) elSaldo.classList.add("negative");
 
-  const margem = entradas > 0 ? Math.round((saldo / entradas) * 100) : 0;
+  const margem = entradasPagas > 0 ? Math.round((saldo / entradasPagas) * 100) : 0;
   document.getElementById("metaMargem").textContent =
-    entradas > 0 ? `Margem estimada: ${margem}%` : "Resultado líquido";
+    entradasPagas > 0 ? `Margem em caixa: ${margem}%` : "Entradas pagas − Despesas";
 
   document.getElementById("totalMacosMes").textContent = String(totalMacos);
   document.getElementById("metaTicketMedio").textContent =
     `Ticket médio: ${formatarMoeda(ticketMedio)}`;
 
-  // Barra visual Entradas vs Despesas
+  // Barra visual Entradas Pagas vs Despesas
   document.getElementById("labelMesFluxo").textContent = formatarMesBR(elMonth.value || mesAtual);
-  const somaTotal = entradas + totalDespesas;
-  const pctEnt = somaTotal > 0 ? Math.round((entradas / somaTotal) * 100) : 0;
+  const somaTotal = entradasPagas + totalDespesas;
+  const pctEnt = somaTotal > 0 ? Math.round((entradasPagas / somaTotal) * 100) : 0;
   const pctDesp = somaTotal > 0 ? 100 - pctEnt : 0;
 
   document.getElementById("barraProporcaoEntradas").style.width = `${pctEnt}%`;
@@ -756,7 +833,12 @@ function renderizarFechamentoEmpresas(itensMes) {
         <td data-label="Empresa"><strong>${escaparHTML(emp.empresa)}</strong></td>
         <td data-label="Pedidos">${emp.qtdPedidos} ${emp.qtdPedidos === 1 ? "pedido" : "pedidos"}</td>
         <td data-label="Maços">${formatarMacos(emp.totalMacos)}</td>
-        <td data-label="Estimado" class="val-income">${formatarMoeda(emp.totalEstimado)}</td>
+        <td data-label="Estimado" class="val-income">
+          <div>
+            ${formatarMoeda(emp.totalEstimado)}
+            ${emp.totalPendente > 0 ? `<span class="sub-detail" style="color: #b45309;">A receber: ${formatarMoeda(emp.totalPendente)}</span>` : ""}
+          </div>
+        </td>
         <td class="cell-actions">
           <button type="button" class="btn-note-sm" data-action="fechamento-empresa" data-empresa="${escaparHTML(emp.empresa)}">Fechamento / Enviar</button>
         </td>
@@ -775,7 +857,9 @@ function renderizarFluxo(itensMes) {
   const filtrados =
     filtroFluxo === "todos"
       ? itensMes
-      : itensMes.filter((item) => item.tipo === filtroFluxo);
+      : filtroFluxo === "pendente"
+        ? itensMes.filter((item) => item.tipo === "pedido" && item.pago === false)
+        : itensMes.filter((item) => item.tipo === filtroFluxo);
 
   const tbody = document.getElementById("tabelaFluxo");
   if (filtrados.length === 0) {
@@ -852,6 +936,11 @@ document.addEventListener("click", (e) => {
     return;
   }
 
+  if (action === "alternar-pagamento") {
+    alternarPagamentoPedido(target.dataset.id);
+    return;
+  }
+
   if (action === "nota-pedido") {
     abrirNotaPedido(target.dataset.id);
     return;
@@ -882,6 +971,7 @@ elMonth.addEventListener("change", () => {
   if (elMonth.value) {
     const novaData = ajustarDataParaMes(elMonth.value, new Date().getDate());
     elEntradaData.value = novaData;
+    elEntradaDataPagamento.value = novaData;
     elSaidaData.value = novaData;
   }
   renderizarTudo();
@@ -890,6 +980,19 @@ elMonth.addEventListener("change", () => {
 // Empresa salvar
 document.getElementById("btnSalvarEmpresa").addEventListener("click", () => {
   adicionarEmpresaSalva(elEntradaEmpresa.value, false);
+});
+
+// Status de pagamento (Pago vs A receber)
+document.querySelectorAll("[data-payment-status]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    atualizarStatusPagamentoUI(btn.dataset.paymentStatus === "pago");
+  });
+});
+
+elEntradaData.addEventListener("change", () => {
+  if (!lancamentoEditandoId && elEntradaData.value) {
+    elEntradaDataPagamento.value = elEntradaData.value;
+  }
 });
 
 // Itens rascunho
@@ -988,6 +1091,8 @@ document.getElementById("formEntrada").addEventListener("submit", async (e) => {
       pedidoRef: pedidoRef || "Pedido",
       itens: itensRascunho.map((i) => ({ ...i })),
       totalMacos,
+      pago: entradaPago,
+      dataPagamento: entradaPago ? (elEntradaDataPagamento.value || data) : null,
       valor: totalEstimado
     };
 

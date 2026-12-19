@@ -21,6 +21,8 @@ export function appToDbLancamento(item) {
       pedido_ref: item.pedidoRef || "Pedido",
       itens: Array.isArray(item.itens) ? item.itens : [],
       total_macos: Number(item.totalMacos || 0),
+      pago: item.pago !== false,
+      data_pagamento: item.pago === false ? null : (item.dataPagamento || item.data),
       titulo: null,
       detalhe: null,
       valor: arredondarMoeda(item.valor)
@@ -35,6 +37,8 @@ export function appToDbLancamento(item) {
     pedido_ref: null,
     itens: [],
     total_macos: 0,
+    pago: true,
+    data_pagamento: null,
     titulo: item.titulo || "Despesa",
     detalhe: item.detalhe || "Despesa",
     valor: arredondarMoeda(item.valor)
@@ -52,6 +56,8 @@ export function dbToAppLancamento(row) {
       pedidoRef: row.pedido_ref,
       itens: Array.isArray(row.itens) ? row.itens : [],
       totalMacos: Number(row.total_macos || 0),
+      pago: row.pago === false ? false : true,
+      dataPagamento: row.data_pagamento || null,
       valor: Number(row.valor || 0)
     });
   }

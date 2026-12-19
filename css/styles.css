@@ -1129,6 +1129,70 @@ img {
   background: var(--expense-bg);
 }
 
+/* Status do pagamento no formulário de entrada */
+.payment-status-box {
+  background: #f8fafc;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 12px;
+  margin-bottom: 14px;
+}
+
+.payment-status-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px 10px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.payment-status-label {
+  font-size: 0.85rem;
+  font-weight: 800;
+  color: var(--text);
+}
+
+.payment-toggle-group {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (max-width: 359px) {
+  .payment-toggle-group {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.payment-toggle-btn {
+  min-height: 44px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--border-strong);
+  background: #ffffff;
+  color: var(--text-soft);
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  text-align: center;
+}
+
+.payment-toggle-btn[data-payment-status="pago"].active {
+  background: var(--income-bg);
+  border-color: var(--income);
+  color: var(--income);
+  box-shadow: 0 2px 6px rgba(21, 128, 61, 0.15);
+}
+
+.payment-toggle-btn[data-payment-status="pendente"].active {
+  background: #fef3c7;
+  border-color: #d97706;
+  color: #b45309;
+  box-shadow: 0 2px 6px rgba(217, 119, 6, 0.15);
+}
+
 .form-submit-stack {
   display: flex;
   flex-direction: column;
@@ -1152,8 +1216,8 @@ img {
 
 @media (min-width: 900px) {
   .summary-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 14px;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 12px;
     margin-bottom: 16px;
   }
 }
@@ -1181,6 +1245,10 @@ img {
 
 .stat-card.stat-income::before {
   background: var(--income);
+}
+
+.stat-card.stat-pending::before {
+  background: #d97706;
 }
 
 .stat-card.stat-expense::before {
@@ -1221,6 +1289,10 @@ img {
 .stat-value.income,
 .stat-value.positive {
   color: var(--income);
+}
+
+.stat-value.pending {
+  color: #b45309;
 }
 
 .stat-value.expense,
@@ -1588,6 +1660,7 @@ th {
   }
 
   table.responsive-table td.cell-actions .btn-note-sm,
+  table.responsive-table td.cell-actions .btn-pay-sm,
   table.responsive-table td.cell-actions .btn-edit-sm,
   table.responsive-table td.cell-actions .btn-danger-sm {
     flex: 1 1 auto;
@@ -1623,6 +1696,41 @@ th {
 .badge-despesa {
   background: var(--expense-bg);
   color: var(--expense);
+}
+
+.badge-pago {
+  background: #ecfdf5;
+  color: #15803d;
+  border: 1px solid #86efac;
+}
+
+.badge-pendente {
+  background: #fef3c7;
+  color: #b45309;
+  border: 1px solid #fcd34d;
+}
+
+.btn-pay-sm {
+  min-height: 36px;
+  padding: 6px 11px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  border-radius: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+  background: #fef3c7;
+  color: #b45309;
+  border: 1px solid #f59e0b;
+}
+
+.btn-pay-sm:hover {
+  background: #fde68a;
+}
+
+.val-pending {
+  color: #b45309;
+  font-weight: 800;
+  white-space: nowrap;
 }
 
 .val-income {

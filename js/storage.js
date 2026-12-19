@@ -45,6 +45,14 @@ export function normalizarLancamento(item) {
       itens.reduce((acc, it) => acc + it.subtotal, 0)
     );
 
+    const pago = item.pago === false ? false : true;
+    const dataPagamento =
+      pago && typeof item.dataPagamento === "string" && /^\d{4}-\d{2}-\d{2}$/.test(item.dataPagamento)
+        ? item.dataPagamento
+        : pago
+          ? data
+          : null;
+
     return {
       id: item.id ? String(item.id) : gerarId(),
       tipo: "pedido",
@@ -53,6 +61,8 @@ export function normalizarLancamento(item) {
       pedidoRef: String(item.pedidoRef || "Pedido").trim() || "Pedido",
       itens,
       totalMacos: itens.length > 0 ? totalMacos : Number(item.totalMacos || 0),
+      pago,
+      dataPagamento,
       valor: itens.length > 0 ? totalCalculado : arredondarMoeda(item.valor)
     };
   }

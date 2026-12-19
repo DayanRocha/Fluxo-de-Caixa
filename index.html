@@ -152,6 +152,25 @@
               <div class="draft-items-list" id="listaItensRascunho"></div>
             </div>
 
+            <div class="payment-status-box">
+              <div class="payment-status-head">
+                <label class="payment-status-label">Status do Pagamento</label>
+                <span class="helper-note" id="hintStatusPagamento">Entra no saldo do caixa imediatamente</span>
+              </div>
+              <div class="payment-toggle-group" role="radiogroup" aria-label="Status do pagamento">
+                <button type="button" class="payment-toggle-btn active" id="btnStatusPago" data-payment-status="pago">
+                  ✅ Pago (No caixa)
+                </button>
+                <button type="button" class="payment-toggle-btn" id="btnStatusPendente" data-payment-status="pendente">
+                  ⏳ A receber (Não pago)
+                </button>
+              </div>
+              <div class="form-group" id="grupoDataPagamento" style="margin-top: 10px; margin-bottom: 0;">
+                <label for="entradaDataPagamento">Data do Pagamento</label>
+                <input type="date" id="entradaDataPagamento" />
+              </div>
+            </div>
+
             <div class="estimate-box">
               <div>
                 <span class="estimate-label">Estimativa Total do Pedido</span>
@@ -253,6 +272,7 @@
             <div class="filter-group" id="filtrosLancamentosMes">
               <button type="button" class="filter-btn active" data-filter-mes="todos">Todos</button>
               <button type="button" class="filter-btn" data-filter-mes="pedido">Pedidos</button>
+              <button type="button" class="filter-btn" data-filter-mes="pendente">A receber</button>
               <button type="button" class="filter-btn" data-filter-mes="despesa">Despesas</button>
             </div>
           </div>
@@ -279,9 +299,14 @@
       <section id="tab-fluxo-mes" class="tab-panel" role="tabpanel">
         <div class="summary-grid">
           <div class="stat-card stat-income">
-            <div class="stat-label">Entradas (Pedidos)</div>
+            <div class="stat-label">Entradas Pagas (Caixa)</div>
             <div class="stat-value income" id="totalEntradas">R$ 0,00</div>
-            <span class="stat-meta" id="metaEntradas">0 pedidos no mês</span>
+            <span class="stat-meta" id="metaEntradas">0 pedidos pagos no mês</span>
+          </div>
+          <div class="stat-card stat-pending">
+            <div class="stat-label">A Receber (Não pagos)</div>
+            <div class="stat-value pending" id="totalAReceber">R$ 0,00</div>
+            <span class="stat-meta" id="metaAReceber">0 pedidos em aberto</span>
           </div>
           <div class="stat-card stat-expense">
             <div class="stat-label">Despesas (Saídas)</div>
@@ -289,9 +314,9 @@
             <span class="stat-meta" id="metaDespesas">0 despesas no mês</span>
           </div>
           <div class="stat-card stat-balance">
-            <div class="stat-label">Saldo Final do Mês</div>
+            <div class="stat-label">Saldo em Caixa</div>
             <div class="stat-value" id="saldoFinal">R$ 0,00</div>
-            <span class="stat-meta" id="metaMargem">Resultado líquido</span>
+            <span class="stat-meta" id="metaMargem">Entradas pagas − Despesas</span>
           </div>
           <div class="stat-card stat-volume">
             <div class="stat-label">Total de Maços</div>
@@ -369,6 +394,7 @@
             <div class="filter-group" id="filtrosFluxo">
               <button type="button" class="filter-btn active" data-filter="todos">Todos</button>
               <button type="button" class="filter-btn" data-filter="pedido">Apenas Pedidos</button>
+              <button type="button" class="filter-btn" data-filter="pendente">A receber</button>
               <button type="button" class="filter-btn" data-filter="despesa">Apenas Despesas</button>
             </div>
             <div class="toolbar-actions">

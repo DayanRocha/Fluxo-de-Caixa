@@ -15,6 +15,8 @@ export function obterFechamentosPorEmpresaMes(itensMes, empresasSalvas = []) {
       empresa: emp,
       qtdPedidos: 0,
       totalMacos: 0,
+      totalPago: 0,
+      totalPendente: 0,
       totalEstimado: 0,
       pedidos: []
     });
@@ -28,14 +30,22 @@ export function obterFechamentosPorEmpresaMes(itensMes, empresasSalvas = []) {
         empresa: nomeEmp,
         qtdPedidos: 0,
         totalMacos: 0,
+        totalPago: 0,
+        totalPendente: 0,
         totalEstimado: 0,
         pedidos: []
       });
     }
     const entry = mapa.get(chave);
+    const valorPed = Number(ped.valor || 0);
     entry.qtdPedidos += 1;
     entry.totalMacos += Number(ped.totalMacos || 0);
-    entry.totalEstimado = arredondarMoeda(entry.totalEstimado + Number(ped.valor || 0));
+    entry.totalEstimado = arredondarMoeda(entry.totalEstimado + valorPed);
+    if (ped.pago === false) {
+      entry.totalPendente = arredondarMoeda(entry.totalPendente + valorPed);
+    } else {
+      entry.totalPago = arredondarMoeda(entry.totalPago + valorPed);
+    }
     entry.pedidos.push(ped);
   });
 
@@ -46,6 +56,10 @@ export function obterFechamentosPorEmpresaMes(itensMes, empresasSalvas = []) {
 
 export function gerarTextoNotaPedido(item) {
   const lista = Array.isArray(item.itens) ? item.itens : [];
+  const statusTexto = item.pago === false
+    ? "A receber (Não pago)"
+    : `Pago${item.dataPagamento ? ` em ${formatarDataBR(item.dataPagamento)}` : ""}`;
+
   const linhas = [
     "========================================",
     "     RESUMO DE PEDIDO - HORTALIÇAS",
@@ -53,6 +67,7 @@ export function gerarTextoNotaPedido(item) {
     `Data: ${formatarDataBR(item.data)}`,
     `Cliente: ${item.empresa || ""}`,
     `Referência: ${item.pedidoRef || "Pedido"}`,
+    `Status: ${statusTexto}`,
     "----------------------------------------",
     "ITENS DO PEDIDO:"
   ];
@@ -86,8 +101,9 @@ export function gerarTextoFechamentoEmpresa(empresaNome, mesRef, dadosEmpresa) {
     linhas.push("Nenhum pedido registrado neste mês.");
   } else {
     pedidos.forEach((ped, idx) => {
+      const st = ped.pago === false ? "A receber" : "Pago";
       linhas.push(
-        `Pedido ${idx + 1} (${formatarDataBR(ped.data)} • Ref: ${ped.pedidoRef || "Pedido"}):`
+        `Pedido ${idx + 1} (${formatarDataBR(ped.data)} • Ref: ${ped.pedidoRef || "Pedido"} • ${st}):`
       );
       const lista = Array.isArray(ped.itens) ? ped.itens : [];
       lista.forEach((it) => {
@@ -101,7 +117,9 @@ export function gerarTextoFechamentoEmpresa(empresaNome, mesRef, dadosEmpresa) {
   }
 
   linhas.push(`TOTAL DE MAÇOS NO MÊS: ${dadosEmpresa.totalMacos}`);
-  linhas.push(`FECHAMENTO ESTIMADO DO MÊS: ${formatarMoeda(dadosEmpresa.totalEstimado)}`);
+  linhas.push(`JÁ PAGO NO MÊS: ${formatarMoeda(dadosEmpresa.totalPago || 0)}`);
+  linhas.push(`A RECEBER (PENDENTE): ${formatarMoeda(dadosEmpresa.totalPendente || 0)}`);
+  linhas.push(`FECHAMENTO TOTAL DO MÊS: ${formatarMoeda(dadosEmpresa.totalEstimado)}`);
   linhas.push("========================================");
 
   return linhas.join("\n");
@@ -110,13 +128,16 @@ export function gerarTextoFechamentoEmpresa(empresaNome, mesRef, dadosEmpresa) {
 export function gerarTextoResumoFechamentoMes(mesRef, itensMes, empresasSalvas = []) {
   const pedidos = itensMes.filter((i) => i.tipo === "pedido");
   const despesas = itensMes.filter((i) => i.tipo === "despesa");
-  const totalEntradas = arredondarMoeda(
-    pedidos.reduce((acc, i) => acc + Number(i.valor || 0), 0)
+  const totalEntradasPagas = arredondarMoeda(
+    pedidos.filter((i) => i.pago !== false).reduce((acc, i) => acc + Number(i.valor || 0), 0)
+  );
+  const totalAReceber = arredondarMoeda(
+    pedidos.filter((i) => i.pago === false).reduce((acc, i) => acc + Number(i.valor || 0), 0)
   );
   const totalDespesas = arredondarMoeda(
     despesas.reduce((acc, i) => acc + Number(i.valor || 0), 0)
   );
-  const saldo = arredondarMoeda(totalEntradas - totalDespesas);
+  const saldoCaixa = arredondarMoeda(totalEntradasPagas - totalDespesas);
   const totalMacosGeral = pedidos.reduce((acc, i) => acc + Number(i.totalMacos || 0), 0);
   const fechamentosEmpresa = obterFechamentosPorEmpresaMes(itensMes, empresasSalvas);
 
@@ -127,9 +148,10 @@ export function gerarTextoResumoFechamentoMes(mesRef, itensMes, empresasSalvas =
     `Mês de referência: ${formatarMesBR(mesRef)} (${mesRef})`,
     `Total de pedidos: ${pedidos.length}`,
     `Total de maços vendidos: ${totalMacosGeral}`,
-    `Total de entradas (pedidos): ${formatarMoeda(totalEntradas)}`,
+    `Entradas recebidas (Pagas / Caixa): ${formatarMoeda(totalEntradasPagas)}`,
+    `Pedidos a receber (Não pagos): ${formatarMoeda(totalAReceber)}`,
     `Total de despesas: ${formatarMoeda(totalDespesas)}`,
-    `SALDO FINAL DO MÊS: ${formatarMoeda(saldo)}`,
+    `SALDO EM CAIXA (Pagas - Despesas): ${formatarMoeda(saldoCaixa)}`,
     "----------------------------------------",
     "FECHAMENTO POR EMPRESA:"
   ];
@@ -139,7 +161,7 @@ export function gerarTextoResumoFechamentoMes(mesRef, itensMes, empresasSalvas =
   } else {
     fechamentosEmpresa.forEach((emp) => {
       linhas.push(
-        `• ${emp.empresa}: ${emp.qtdPedidos} ${emp.qtdPedidos === 1 ? "pedido" : "pedidos"} | ${emp.totalMacos} maços | ${formatarMoeda(emp.totalEstimado)}`
+        `• ${emp.empresa}: ${emp.qtdPedidos} ${emp.qtdPedidos === 1 ? "pedido" : "pedidos"} | ${emp.totalMacos} maços | Pago: ${formatarMoeda(emp.totalPago)} | A receber: ${formatarMoeda(emp.totalPendente)}`
       );
     });
   }
@@ -163,7 +185,7 @@ export function gerarTextoResumoFechamentoMes(mesRef, itensMes, empresasSalvas =
 
 export function gerarCSVDoMes(itensMes) {
   const linhas = [
-    ["Data", "Tipo", "Empresa", "Ref Pedido", "Itens (Qtd x Preco)", "Total Macos", "Estimativa / Valor Total (R$)"]
+    ["Data", "Tipo", "Status Pagamento", "Data Pagamento", "Empresa", "Ref Pedido", "Itens (Qtd x Preco)", "Total Macos", "Estimativa / Valor Total (R$)"]
   ];
 
   itensMes.forEach((item) => {
@@ -172,10 +194,13 @@ export function gerarCSVDoMes(itensMes) {
       const resumoItens = lista
         .map((it) => `${it.nome} (${it.qtd}x R$ ${Number(it.preco).toFixed(2).replace(".", ",")})`)
         .join(" | ");
+      const pago = item.pago !== false;
 
       linhas.push([
         formatarDataBR(item.data),
         "Entrada (Pedido)",
+        pago ? "Pago" : "A receber",
+        pago ? formatarDataBR(item.dataPagamento || item.data) : "",
         item.empresa || "",
         item.pedidoRef || "",
         resumoItens,
@@ -186,6 +211,8 @@ export function gerarCSVDoMes(itensMes) {
       linhas.push([
         formatarDataBR(item.data),
         "Saida (Despesa)",
+        "Pago",
+        formatarDataBR(item.data),
         "",
         "",
         `${item.titulo || ""} (${item.detalhe || "Despesa"})`,

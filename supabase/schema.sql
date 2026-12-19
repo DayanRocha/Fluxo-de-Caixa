@@ -37,6 +37,8 @@ create table if not exists public.lancamentos (
   pedido_ref text,
   itens jsonb not null default '[]'::jsonb,
   total_macos integer not null default 0 check (total_macos >= 0),
+  pago boolean not null default true,
+  data_pagamento date,
 
   -- Campos usados quando tipo = 'despesa'
   titulo text,
@@ -60,6 +62,20 @@ begin
     alter table public.lancamentos alter column user_id drop not null;
     alter table public.lancamentos alter column user_id set default null;
   end if;
+
+  if not exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'lancamentos' and column_name = 'pago'
+  ) then
+    alter table public.lancamentos add column pago boolean not null default true;
+  end if;
+
+  if not exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'lancamentos' and column_name = 'data_pagamento'
+  ) then
+    alter table public.lancamentos add column data_pagamento date;
+  end if;
 end $$;
 
 create index if not exists idx_lancamentos_data
@@ -67,6 +83,9 @@ create index if not exists idx_lancamentos_data
 
 create index if not exists idx_lancamentos_tipo
   on public.lancamentos (tipo);
+
+create index if not exists idx_lancamentos_pago
+  on public.lancamentos (pago, data desc);
 
 drop trigger if exists trg_lancamentos_updated_at on public.lancamentos;
 create trigger trg_lancamentos_updated_at
