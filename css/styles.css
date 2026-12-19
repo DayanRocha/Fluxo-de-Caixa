@@ -340,7 +340,7 @@ img {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
+  gap: 8px;
   background: transparent;
   border: none;
   padding: 11px 12px;
@@ -362,6 +362,11 @@ img {
   background: var(--primary);
   color: #ffffff;
   box-shadow: 0 3px 10px rgba(21, 128, 61, 0.25);
+}
+
+.tab-icon {
+  font-size: 1.24rem;
+  line-height: 1;
 }
 
 .tab-badge {
@@ -440,7 +445,7 @@ img {
 }
 
 .bottom-nav-btn .nav-icon {
-  font-size: 1.18rem;
+  font-size: 1.48rem;
   line-height: 1.1;
 }
 

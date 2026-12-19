@@ -1,7 +1,7 @@
 {
-  "name": "Fluxo de Caixa — Hortaliças e Despesas",
-  "short_name": "Fluxo Hortaliças",
-  "description": "Aplicativo web para controle de vendas de hortaliças, despesas, fechamento por empresa e resumo mensal offline.",
+  "name": "Ricca Hortaliças — Fluxo de Caixa",
+  "short_name": "Ricca Hortaliças",
+  "description": "Aplicativo web da Ricca Hortaliças para controle de vendas, despesas, fechamento por empresa e resumo mensal.",
   "lang": "pt-BR",
   "start_url": "./index.html",
   "scope": "./",

@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Fluxo de Caixa — Hortaliças e Despesas</title>
-  <meta name="description" content="Aplicativo web para controle de vendas de hortaliças, despesas, fechamento por empresa e resumo mensal." />
+  <title>Ricca Hortaliças — Fluxo de Caixa</title>
+  <meta name="description" content="Aplicativo web da Ricca Hortaliças para controle de vendas, despesas, fechamento por empresa e resumo mensal." />
   <meta name="theme-color" content="#15803d" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <meta name="apple-mobile-web-app-title" content="Fluxo Hortaliças" />
+  <meta name="apple-mobile-web-app-title" content="Ricca Hortaliças" />
 
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
@@ -22,10 +22,10 @@
   <div class="container">
     <header class="app-header">
       <div class="brand">
-        <img src="./icons/icon.svg" alt="Ícone Fluxo de Caixa Hortaliças" class="brand-icon" width="46" height="46" />
+        <img src="./icons/icon.svg" alt="Ícone Ricca Hortaliças" class="brand-icon" width="46" height="46" />
         <div>
           <div class="brand-title-row">
-            <h1>Fluxo de Caixa — Hortaliças</h1>
+            <h1>Ricca Hortaliças</h1>
             <span class="status-pill" id="statusConexao" title="Funciona offline no dispositivo">Online</span>
           </div>
           <p>Controle de pedidos, despesas, fechamento por empresa e resumo mensal</p>
@@ -49,17 +49,17 @@
     <!-- Navegação em abas para Desktop -->
     <nav class="tabs" role="tablist" aria-label="Seções do aplicativo">
       <button type="button" class="tab-btn active" data-tab="entrada" role="tab" aria-selected="true">
-        🌿 Entrada (Pedidos)
+        <span class="tab-icon" aria-hidden="true">🌿</span> Entrada (Pedidos)
       </button>
       <button type="button" class="tab-btn" data-tab="saida" role="tab" aria-selected="false">
-        💸 Saída (Despesas)
+        <span class="tab-icon" aria-hidden="true">💸</span> Saída (Despesas)
       </button>
       <button type="button" class="tab-btn" data-tab="lancamentos-mes" role="tab" aria-selected="false">
-        📋 Lançamentos do Mês
+        <span class="tab-icon" aria-hidden="true">📋</span> Lançamentos do Mês
         <span class="tab-badge" id="badgeTotalLancamentos">0</span>
       </button>
       <button type="button" class="tab-btn" data-tab="fluxo-mes" role="tab" aria-selected="false">
-        📊 Fluxo do Mês
+        <span class="tab-icon" aria-hidden="true">📊</span> Fluxo do Mês
       </button>
     </nav>
 
@@ -423,7 +423,7 @@
     </main>
 
     <footer class="app-footer">
-      Fluxo de Caixa — Hortaliças e Despesas
+      Ricca Hortaliças — Fluxo de Caixa
     </footer>
   </div>
 

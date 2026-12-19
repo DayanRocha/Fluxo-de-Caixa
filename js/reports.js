@@ -62,7 +62,8 @@ export function gerarTextoNotaPedido(item) {
 
   const linhas = [
     "========================================",
-    "     RESUMO DE PEDIDO - HORTALIÇAS",
+    "           RICCA HORTALIÇAS",
+    "           RESUMO DE PEDIDO",
     "========================================",
     `Data: ${formatarDataBR(item.data)}`,
     `Cliente: ${item.empresa || ""}`,
@@ -89,6 +90,7 @@ export function gerarTextoFechamentoEmpresa(empresaNome, mesRef, dadosEmpresa) {
   const pedidos = Array.isArray(dadosEmpresa.pedidos) ? dadosEmpresa.pedidos : [];
   const linhas = [
     "========================================",
+    "           RICCA HORTALIÇAS",
     "     FECHAMENTO MENSAL POR EMPRESA",
     "========================================",
     `Mês de referência: ${formatarMesBR(mesRef)} (${mesRef})`,
@@ -143,6 +145,7 @@ export function gerarTextoResumoFechamentoMes(mesRef, itensMes, empresasSalvas =
 
   const linhas = [
     "========================================",
+    "           RICCA HORTALIÇAS",
     "   RESUMO GERAL DE FECHAMENTO DO MÊS",
     "========================================",
     `Mês de referência: ${formatarMesBR(mesRef)} (${mesRef})`,
