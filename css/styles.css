@@ -640,10 +640,10 @@ img {
   background: #f1f5f9;
   color: #0f172a;
   border: 1px solid var(--border-strong);
-  min-height: 36px;
-  padding: 6px 12px;
-  border-radius: 8px;
-  font-size: 0.8rem;
+  min-height: 40px;
+  padding: 7px 12px;
+  border-radius: 9px;
+  font-size: 0.82rem;
   font-weight: 700;
   cursor: pointer;
 }
@@ -652,63 +652,98 @@ img {
   background: #e2e8f0;
 }
 
-.saved-companies-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 7px;
-  margin-top: 9px;
-}
-
-.company-chip {
+.btn-dropdown-companies {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  max-width: 100%;
+  justify-content: space-between;
+  gap: 8px;
+  flex: 1 1 190px;
+  min-height: 40px;
+  padding: 7px 12px;
+  border-radius: 9px;
+  border: 1px solid #bfdbfe;
   background: var(--accent-blue-soft);
   color: #1e40af;
-  border: 1px solid #bfdbfe;
-  border-radius: 999px;
-  padding: 4px 6px 4px 12px;
-  font-size: 0.81rem;
+  font-size: 0.83rem;
   font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease;
 }
 
-.company-chip-select {
+.btn-dropdown-companies:hover {
+  background: #dbeafe;
+}
+
+.btn-dropdown-companies .dropdown-arrow {
+  font-size: 0.9rem;
+  transition: transform 0.18s ease;
+}
+
+.btn-dropdown-companies[aria-expanded="true"] .dropdown-arrow {
+  transform: rotate(180deg);
+}
+
+.companies-dropdown {
+  margin-top: 8px;
+  background: #ffffff;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-md);
+  overflow: hidden;
+  animation: fadeSlide 0.15s ease;
+}
+
+.companies-dropdown-list {
+  max-height: 240px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.company-dropdown-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 11px;
+  border-bottom: 1px solid #f1f5f9;
+  flex-wrap: wrap;
+}
+
+.company-dropdown-item:last-child {
+  border-bottom: none;
+}
+
+.company-dropdown-select {
+  flex: 1 1 150px;
+  min-width: 0;
+  min-height: 36px;
   background: transparent;
   border: none;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-  padding: 2px 0;
-  min-height: 26px;
+  color: var(--text);
+  font-size: 0.88rem;
+  font-weight: 700;
   text-align: left;
+  cursor: pointer;
+  padding: 4px 2px;
   overflow-wrap: anywhere;
 }
 
-.company-chip-select:hover {
-  text-decoration: underline;
+.company-dropdown-select:hover {
+  color: var(--primary);
 }
 
-.company-chip-del {
-  background: transparent;
-  border: none;
-  color: #1e40af;
-  font-weight: 800;
-  cursor: pointer;
-  width: 24px;
-  height: 24px;
-  flex-shrink: 0;
-  border-radius: 50%;
-  display: inline-flex;
+.company-dropdown-actions {
+  display: flex;
   align-items: center;
-  justify-content: center;
-  font-size: 0.95rem;
-  line-height: 1;
+  gap: 6px;
+  flex-shrink: 0;
 }
 
-.company-chip-del:hover {
-  background: var(--expense-bg);
-  color: var(--expense);
+@media (max-width: 399px) {
+  .company-dropdown-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
 }
 
 /* Itens do Pedido */

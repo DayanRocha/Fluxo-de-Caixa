@@ -104,9 +104,14 @@
               <datalist id="listaEmpresasSalvas"></datalist>
               <div class="company-save-bar">
                 <button type="button" class="btn-save-company" id="btnSalvarEmpresa">💾 Salvar empresa</button>
-                <span class="helper-note">Toque em uma empresa salva abaixo para preencher rápido.</span>
+                <button type="button" class="btn-dropdown-companies" id="btnToggleEmpresasSalvas" aria-expanded="false" aria-controls="painelEmpresasSalvas">
+                  <span id="textoToggleEmpresas">🏢 Empresas salvas (0)</span>
+                  <span class="dropdown-arrow" aria-hidden="true">▾</span>
+                </button>
               </div>
-              <div class="saved-companies-chips" id="chipsEmpresasSalvas"></div>
+              <div class="companies-dropdown hidden" id="painelEmpresasSalvas">
+                <div class="companies-dropdown-list" id="listaEmpresasDropdown"></div>
+              </div>
             </div>
 
             <div class="items-section">

@@ -31,6 +31,7 @@ import {
   deletarLancamentosMesNuvem,
   deletarTodosLancamentosNuvem,
   inserirEmpresaNuvem,
+  renomearEmpresaNuvem,
   salvarConfiguracoesNuvem,
   upsertLancamentoNuvem
 } from "./supabaseSync.js";
@@ -237,28 +238,88 @@ async function removerEmpresaSalva(nome) {
   mostrarToast(`Empresa "${nome}" removida do Supabase.`);
 }
 
+async function renomearEmpresaSalva(nomeAntigo, nomeNovo) {
+  const limpo = String(nomeNovo || "").trim();
+  if (!limpo || limpo === nomeAntigo) return;
+
+  const duplicada = empresasSalvas.some(
+    (e) => e.toLowerCase() === limpo.toLowerCase() && e.toLowerCase() !== nomeAntigo.toLowerCase()
+  );
+  if (duplicada) {
+    mostrarToast(`Já existe uma empresa salva chamada "${limpo}".`);
+    return;
+  }
+
+  const ok = await executarOperacaoSupabase(
+    () => renomearEmpresaNuvem(nomeAntigo, limpo),
+    "renomear empresa"
+  );
+  if (!ok) return;
+
+  empresasSalvas = empresasSalvas
+    .map((e) => (e === nomeAntigo ? limpo : e))
+    .sort((a, b) => a.localeCompare(b, "pt-BR"));
+
+  lancamentos = lancamentos.map((l) =>
+    l.tipo === "pedido" && String(l.empresa || "").toLowerCase() === nomeAntigo.toLowerCase()
+      ? { ...l, empresa: limpo }
+      : l
+  );
+
+  if (elEntradaEmpresa.value.trim().toLowerCase() === nomeAntigo.toLowerCase()) {
+    elEntradaEmpresa.value = limpo;
+  }
+
+  renderizarEmpresasSalvas();
+  renderizarTudo();
+  mostrarToast(`Empresa alterada para "${limpo}"!`);
+}
+
+function alternarDropdownEmpresas(forcarEstado) {
+  const btn = document.getElementById("btnToggleEmpresasSalvas");
+  const painel = document.getElementById("painelEmpresasSalvas");
+  if (!btn || !painel) return;
+
+  const abrir = typeof forcarEstado === "boolean"
+    ? forcarEstado
+    : painel.classList.contains("hidden");
+
+  painel.classList.toggle("hidden", !abrir);
+  btn.setAttribute("aria-expanded", String(abrir));
+}
+
 function renderizarEmpresasSalvas() {
   const datalist = document.getElementById("listaEmpresasSalvas");
-  const chips = document.getElementById("chipsEmpresasSalvas");
+  const listaDropdown = document.getElementById("listaEmpresasDropdown");
+  const textoToggle = document.getElementById("textoToggleEmpresas");
 
   datalist.innerHTML = empresasSalvas
     .map((emp) => `<option value="${escaparHTML(emp)}"></option>`)
     .join("");
 
+  if (textoToggle) {
+    textoToggle.textContent = `🏢 Empresas salvas (${empresasSalvas.length})`;
+  }
+
+  if (!listaDropdown) return;
+
   if (empresasSalvas.length === 0) {
-    chips.innerHTML = `<span class="helper-note">Nenhuma empresa salva ainda.</span>`;
+    listaDropdown.innerHTML = `<div class="helper-note" style="padding: 12px 14px; text-align: center;">Nenhuma empresa salva ainda.</div>`;
     return;
   }
 
-  chips.innerHTML = empresasSalvas
+  listaDropdown.innerHTML = empresasSalvas
     .map(
       (emp, idx) => `
-      <span class="company-chip">
-        <button type="button" class="company-chip-select" data-action="selecionar-empresa" data-index="${idx}">
+      <div class="company-dropdown-item">
+        <button type="button" class="company-dropdown-select" data-action="selecionar-empresa" data-index="${idx}" title="Selecionar ${escaparHTML(emp)}">
           ${escaparHTML(emp)}
         </button>
-        <button type="button" class="company-chip-del" title="Remover empresa salva" aria-label="Remover ${escaparHTML(emp)}" data-action="remover-empresa" data-index="${idx}">×</button>
-      </span>
+        <div class="company-dropdown-actions">
+          <button type="button" class="btn-edit-sm" data-action="editar-empresa" data-index="${idx}" aria-label="Editar nome de ${escaparHTML(emp)}">✏️ Editar</button>
+          <button type="button" class="btn-danger-sm" data-action="remover-empresa" data-index="${idx}" aria-label="Excluir ${escaparHTML(emp)}">🗑️ Excluir</button>
+        </div>
+      </div>
     `
     )
     .join("");
@@ -895,7 +956,18 @@ document.addEventListener("click", (e) => {
     const emp = empresasSalvas[Number(target.dataset.index)];
     if (emp) {
       elEntradaEmpresa.value = emp;
+      alternarDropdownEmpresas(false);
       elEntradaEmpresa.focus();
+    }
+    return;
+  }
+
+  if (action === "editar-empresa") {
+    const emp = empresasSalvas[Number(target.dataset.index)];
+    if (!emp) return;
+    const novoNome = prompt(`Alterar nome da empresa "${emp}" para:`, emp);
+    if (novoNome !== null) {
+      renomearEmpresaSalva(emp, novoNome);
     }
     return;
   }
@@ -977,9 +1049,22 @@ elMonth.addEventListener("change", () => {
   renderizarTudo();
 });
 
-// Empresa salvar
+// Empresa salvar e dropdown de empresas salvas
 document.getElementById("btnSalvarEmpresa").addEventListener("click", () => {
   adicionarEmpresaSalva(elEntradaEmpresa.value, false);
+});
+
+document.getElementById("btnToggleEmpresasSalvas").addEventListener("click", () => {
+  alternarDropdownEmpresas();
+});
+
+document.addEventListener("click", (e) => {
+  const painel = document.getElementById("painelEmpresasSalvas");
+  const btn = document.getElementById("btnToggleEmpresasSalvas");
+  if (!painel || !btn || painel.classList.contains("hidden")) return;
+  if (!painel.contains(e.target) && !btn.contains(e.target)) {
+    alternarDropdownEmpresas(false);
+  }
 });
 
 // Status de pagamento (Pago vs A receber)

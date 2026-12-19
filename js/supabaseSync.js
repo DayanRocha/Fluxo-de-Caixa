@@ -156,6 +156,26 @@ export async function deletarEmpresaNuvem(nome) {
   if (error) throw error;
 }
 
+export async function renomearEmpresaNuvem(nomeAntigo, nomeNovo) {
+  const client = exigirCliente();
+  const antigo = String(nomeAntigo || "").trim();
+  const novo = String(nomeNovo || "").trim();
+  if (!antigo || !novo) return;
+
+  const { error: errEmp } = await client
+    .from("empresas")
+    .update({ nome: novo })
+    .ilike("nome", antigo);
+  if (errEmp) throw errEmp;
+
+  const { error: errLanc } = await client
+    .from("lancamentos")
+    .update({ empresa: novo })
+    .eq("tipo", "pedido")
+    .ilike("empresa", antigo);
+  if (errLanc) throw errLanc;
+}
+
 export async function salvarConfiguracoesNuvem(config) {
   const client = exigirCliente();
   const { error } = await client.from("configuracoes_app").upsert(
