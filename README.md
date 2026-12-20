@@ -40,7 +40,7 @@ Ao abrir o app, é exibida uma tela de acesso por código com dois perfis:
 - **Administrador** — acesso completo (inclui Configurações, Limpar Mês, editar/excluir lançamentos, alterar status de pagamento e editar/excluir empresas salvas).
 - **Usuário** — acesso somente à tela **Fluxo do Mês** (visualiza resumo, balanço, fechamento por empresa, notas/resumos, exportação CSV/TXT, WhatsApp/impressão e instalação do app). As abas Entrada, Saída e Lançamentos do Mês ficam ocultas e bloqueadas, assim como as ações administrativas.
 
-A sessão fica ativa enquanto o app estiver aberto (o botão **Sair** retorna à tela de acesso). Os códigos ficam configurados no início de `js/app.js` (constante `ACESSOS`).
+A sessão fica salva no dispositivo (o app só pede o código novamente depois que você clicar no botão **Sair**). Os códigos ficam configurados no início de `js/app.js` (constante `ACESSOS`).
 
 > **Nota:** por ser uma proteção simples no navegador (sem login no servidor), os códigos ficam visíveis no código-fonte do front-end. Ela serve para separar os perfis no uso cotidiano, não como segurança forte contra alguém com acesso técnico ao código.
 

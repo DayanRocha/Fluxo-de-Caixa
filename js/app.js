@@ -187,17 +187,18 @@ function selecionarPerfilLogin(perfil) {
   esconderErroLogin();
 }
 
+// A sessão fica salva no dispositivo (localStorage) e só é encerrada pelo botão "Sair"
 function salvarSessaoAcesso(perfil) {
   try {
-    sessionStorage.setItem(SESSAO_ACESSO_KEY, perfil);
+    localStorage.setItem(SESSAO_ACESSO_KEY, perfil);
   } catch {
-    // sessionStorage indisponível: segue apenas em memória
+    // localStorage indisponível: segue apenas em memória
   }
 }
 
 function lerSessaoAcesso() {
   try {
-    const salvo = sessionStorage.getItem(SESSAO_ACESSO_KEY);
+    const salvo = localStorage.getItem(SESSAO_ACESSO_KEY);
     return salvo && ACESSOS[salvo] ? salvo : null;
   } catch {
     return null;
@@ -206,7 +207,7 @@ function lerSessaoAcesso() {
 
 function limparSessaoAcesso() {
   try {
-    sessionStorage.removeItem(SESSAO_ACESSO_KEY);
+    localStorage.removeItem(SESSAO_ACESSO_KEY);
   } catch {
     // ignora
   }
@@ -1750,7 +1751,7 @@ if (abaInicial) {
   renderizarTudo();
 }
 
-// Sessão de acesso: entra direto se já autenticado nesta sessão; senão mostra a tela de código
+// Sessão de acesso: entra direto se já autenticado no dispositivo; senão mostra a tela de código
 selecionarPerfilLogin("admin");
 const sessaoSalva = lerSessaoAcesso();
 if (sessaoSalva) {
