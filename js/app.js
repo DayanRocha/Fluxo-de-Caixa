@@ -53,6 +53,15 @@ let toastTimer = null;
 let deferredInstallPrompt = null;
 let sincronizandoNuvem = false;
 
+// Acesso por código (perfis: Administrador e Usuário)
+const ACESSOS = {
+  admin: { codigo: "dayanerika123@", nome: "Administrador", icone: "🔑" },
+  user: { codigo: "user@123", nome: "Usuário", icone: "👤" }
+};
+const SESSAO_ACESSO_KEY = "fluxo_caixa_perfil_acesso_v1";
+let perfilAcesso = null;
+let perfilSelecionadoLogin = "admin";
+
 // Elementos principais
 const elMonth = document.getElementById("selectedMonth");
 const elEntradaData = document.getElementById("entradaData");
@@ -72,6 +81,11 @@ const elModalInstalar = document.getElementById("modalInstalar");
 const elToast = document.getElementById("toast");
 const elStatusConexao = document.getElementById("statusConexao");
 const elBtnInstalarApp = document.getElementById("btnInstalarApp");
+const elTelaLogin = document.getElementById("telaLogin");
+const elAppShell = document.getElementById("appShell");
+const elFormLogin = document.getElementById("formLogin");
+const elLoginCodigo = document.getElementById("loginCodigo");
+const elLoginErro = document.getElementById("loginErro");
 
 // Datas iniciais locais (evita virada incorreta por fuso UTC)
 const mesAtual = obterMesAtualLocal();
@@ -117,7 +131,11 @@ function atualizarStatusConexao() {
 
 function ativarAba(nomeAba) {
   const abasValidas = ["entrada", "saida", "lancamentos-mes", "fluxo-mes"];
-  const alvo = abasValidas.includes(nomeAba) ? nomeAba : "entrada";
+  let alvo = abasValidas.includes(nomeAba) ? nomeAba : "entrada";
+  // O perfil Usuário tem acesso somente à tela Fluxo do Mês
+  if (perfilAcesso && !ehAdmin()) {
+    alvo = "fluxo-mes";
+  }
 
   document.querySelectorAll(".tab-btn").forEach((btn) => {
     const ativo = btn.dataset.tab === alvo;
@@ -135,6 +153,105 @@ function ativarAba(nomeAba) {
 
   renderizarTudo();
   window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+// Controle de acesso por perfil (Administrador x Usuário)
+function ehAdmin() {
+  return perfilAcesso === "admin";
+}
+
+function exigirAdmin() {
+  if (ehAdmin()) return true;
+  mostrarToast("Ação disponível apenas para o Administrador.");
+  return false;
+}
+
+function esconderErroLogin() {
+  elLoginErro.textContent = "";
+  elLoginErro.classList.add("hidden");
+}
+
+function mostrarErroLogin(msg) {
+  elLoginErro.textContent = msg;
+  elLoginErro.classList.remove("hidden");
+}
+
+function selecionarPerfilLogin(perfil) {
+  const alvo = ACESSOS[perfil] ? perfil : "admin";
+  perfilSelecionadoLogin = alvo;
+  document.querySelectorAll("[data-login-role]").forEach((btn) => {
+    const ativo = btn.dataset.loginRole === alvo;
+    btn.classList.toggle("active", ativo);
+    btn.setAttribute("aria-checked", String(ativo));
+  });
+  esconderErroLogin();
+}
+
+function salvarSessaoAcesso(perfil) {
+  try {
+    sessionStorage.setItem(SESSAO_ACESSO_KEY, perfil);
+  } catch {
+    // sessionStorage indisponível: segue apenas em memória
+  }
+}
+
+function lerSessaoAcesso() {
+  try {
+    const salvo = sessionStorage.getItem(SESSAO_ACESSO_KEY);
+    return salvo && ACESSOS[salvo] ? salvo : null;
+  } catch {
+    return null;
+  }
+}
+
+function limparSessaoAcesso() {
+  try {
+    sessionStorage.removeItem(SESSAO_ACESSO_KEY);
+  } catch {
+    // ignora
+  }
+}
+
+function aplicarPerfilAcesso(perfil) {
+  perfilAcesso = ACESSOS[perfil] ? perfil : null;
+  const admin = ehAdmin();
+  document.body.classList.toggle("perfil-usuario", Boolean(perfilAcesso) && !admin);
+
+  const info = ACESSOS[perfilAcesso] || null;
+  const nomeEl = document.getElementById("nomePerfilUsuario");
+  const iconeEl = document.getElementById("iconePerfilUsuario");
+  if (nomeEl) nomeEl.textContent = info ? info.nome : "";
+  if (iconeEl) iconeEl.textContent = info ? info.icone : "";
+
+  document.querySelectorAll("[data-admin-only]").forEach((el) => {
+    el.classList.toggle("hidden", !admin);
+  });
+}
+
+function abrirAplicativo(perfil, mostrarBoasVindas = false) {
+  aplicarPerfilAcesso(perfil);
+  elTelaLogin.classList.add("hidden");
+  elAppShell.classList.remove("hidden");
+  renderizarEmpresasSalvas();
+  if (ehAdmin()) {
+    renderizarTudo();
+  } else {
+    // Usuário entra direto na tela Fluxo do Mês
+    ativarAba("fluxo-mes");
+  }
+  if (mostrarBoasVindas && ACESSOS[perfil]) {
+    mostrarToast(`Bem-vindo(a), ${ACESSOS[perfil].nome}!`);
+  }
+}
+
+function bloquearAplicativo() {
+  aplicarPerfilAcesso(null);
+  [elModalNota, elModalConfig, elModalInstalar].forEach((modal) => {
+    modal.classList.remove("open");
+  });
+  document.body.style.overflow = "";
+  elAppShell.classList.add("hidden");
+  elTelaLogin.classList.remove("hidden");
 }
 
 function abrirModal(modalEl) {
@@ -310,19 +427,22 @@ function renderizarEmpresasSalvas() {
   }
 
   listaDropdown.innerHTML = empresasSalvas
-    .map(
-      (emp, idx) => `
-      <div class="company-dropdown-item">
-        <button type="button" class="company-dropdown-select" data-action="selecionar-empresa" data-index="${idx}" title="Selecionar ${escaparHTML(emp)}">
-          ${escaparHTML(emp)}
-        </button>
+    .map((emp, idx) => {
+      const acoesAdmin = ehAdmin()
+        ? `
         <div class="company-dropdown-actions">
           <button type="button" class="btn-edit-sm" data-action="editar-empresa" data-index="${idx}" aria-label="Editar nome de ${escaparHTML(emp)}">✏️ Editar</button>
           <button type="button" class="btn-danger-sm" data-action="remover-empresa" data-index="${idx}" aria-label="Excluir ${escaparHTML(emp)}">🗑️ Excluir</button>
-        </div>
+        </div>`
+        : "";
+      return `
+      <div class="company-dropdown-item">
+        <button type="button" class="company-dropdown-select" data-action="selecionar-empresa" data-index="${idx}" title="Selecionar ${escaparHTML(emp)}">
+          ${escaparHTML(emp)}
+        </button>${acoesAdmin}
       </div>
-    `
-    )
+    `;
+    })
     .join("");
 }
 
@@ -728,10 +848,10 @@ function criarLinhaHTML(item) {
         </td>
         <td class="cell-actions">
           <div class="row-actions">
-            ${botaoPagarHTML}
+            ${ehAdmin() ? botaoPagarHTML : ""}
             <button type="button" class="btn-note-sm" data-action="nota-pedido" data-id="${escaparHTML(item.id)}">Nota / Resumo</button>
-            <button type="button" class="btn-edit-sm" data-action="editar-lancamento" data-id="${escaparHTML(item.id)}">Editar</button>
-            <button type="button" class="btn-danger-sm" data-action="excluir-lancamento" data-id="${escaparHTML(item.id)}">Excluir</button>
+            ${ehAdmin() ? `<button type="button" class="btn-edit-sm" data-action="editar-lancamento" data-id="${escaparHTML(item.id)}">Editar</button>
+            <button type="button" class="btn-danger-sm" data-action="excluir-lancamento" data-id="${escaparHTML(item.id)}">Excluir</button>` : ""}
           </div>
         </td>
       </tr>
@@ -747,8 +867,10 @@ function criarLinhaHTML(item) {
       <td data-label="Valor" class="${valorClass}">${sinal} ${formatarMoeda(item.valor)}</td>
       <td class="cell-actions">
         <div class="row-actions">
-          <button type="button" class="btn-edit-sm" data-action="editar-lancamento" data-id="${escaparHTML(item.id)}">Editar</button>
-          <button type="button" class="btn-danger-sm" data-action="excluir-lancamento" data-id="${escaparHTML(item.id)}">Excluir</button>
+          ${ehAdmin()
+            ? `<button type="button" class="btn-edit-sm" data-action="editar-lancamento" data-id="${escaparHTML(item.id)}">Editar</button>
+          <button type="button" class="btn-danger-sm" data-action="excluir-lancamento" data-id="${escaparHTML(item.id)}">Excluir</button>`
+            : `<span class="sub-detail">Somente leitura</span>`}
         </div>
       </td>
     </tr>
@@ -963,6 +1085,7 @@ document.addEventListener("click", (e) => {
   }
 
   if (action === "editar-empresa") {
+    if (!exigirAdmin()) return;
     const emp = empresasSalvas[Number(target.dataset.index)];
     if (!emp) return;
     const novoNome = prompt(`Alterar nome da empresa "${emp}" para:`, emp);
@@ -973,6 +1096,7 @@ document.addEventListener("click", (e) => {
   }
 
   if (action === "remover-empresa") {
+    if (!exigirAdmin()) return;
     const emp = empresasSalvas[Number(target.dataset.index)];
     if (emp && confirm(`Remover "${emp}" da lista de empresas salvas?`)) {
       removerEmpresaSalva(emp);
@@ -1009,6 +1133,7 @@ document.addEventListener("click", (e) => {
   }
 
   if (action === "alternar-pagamento") {
+    if (!exigirAdmin()) return;
     alternarPagamentoPedido(target.dataset.id);
     return;
   }
@@ -1019,11 +1144,13 @@ document.addEventListener("click", (e) => {
   }
 
   if (action === "editar-lancamento") {
+    if (!exigirAdmin()) return;
     editarLancamento(target.dataset.id);
     return;
   }
 
   if (action === "excluir-lancamento") {
+    if (!exigirAdmin()) return;
     excluirLancamento(target.dataset.id);
     return;
   }
@@ -1325,6 +1452,7 @@ document.getElementById("btnExportarCSV").addEventListener("click", () => {
 });
 
 document.getElementById("btnLimparMes").addEventListener("click", async () => {
+  if (!exigirAdmin()) return;
   const mesSel = elMonth.value || mesAtual;
   const qtd = lancamentos.filter((i) => i.data.startsWith(mesSel)).length;
   if (qtd === 0) {
@@ -1398,6 +1526,7 @@ document.getElementById("btnImprimirNota").addEventListener("click", () => {
 
 // Modal Backup & Configurações
 document.getElementById("btnAbrirConfig").addEventListener("click", () => {
+  if (!exigirAdmin()) return;
   atualizarEstatisticasModalConfig();
   abrirModal(elModalConfig);
 });
@@ -1424,6 +1553,7 @@ document.addEventListener("keydown", (e) => {
 
 // Configurações
 document.getElementById("btnSalvarPrecoPadrao").addEventListener("click", async () => {
+  if (!exigirAdmin()) return;
   const valor = arredondarMoeda(parseFloat(document.getElementById("inputPrecoPadrao").value));
   if (!Number.isFinite(valor) || valor <= 0) {
     mostrarToast("Informe um preço padrão maior que zero.");
@@ -1442,6 +1572,7 @@ document.getElementById("btnSalvarPrecoPadrao").addEventListener("click", async 
 });
 
 document.getElementById("btnApagarTodosDados").addEventListener("click", async () => {
+  if (!exigirAdmin()) return;
   if (lancamentos.length === 0) {
     mostrarToast("Não há lançamentos para apagar.");
     return;
@@ -1539,6 +1670,70 @@ if (
   });
 }
 
+// Eventos da tela de acesso (login por código)
+document.querySelectorAll("[data-login-role]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    selecionarPerfilLogin(btn.dataset.loginRole);
+    elLoginCodigo.focus();
+  });
+});
+
+document.getElementById("btnToggleCodigo").addEventListener("click", () => {
+  const btn = document.getElementById("btnToggleCodigo");
+  const mostrar = elLoginCodigo.type === "password";
+  elLoginCodigo.type = mostrar ? "text" : "password";
+  btn.textContent = mostrar ? "🙈" : "👁️";
+  btn.setAttribute("aria-label", mostrar ? "Ocultar código" : "Mostrar código");
+  elLoginCodigo.focus();
+});
+
+elLoginCodigo.addEventListener("input", esconderErroLogin);
+
+elFormLogin.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const codigo = elLoginCodigo.value.trim();
+  const acesso = ACESSOS[perfilSelecionadoLogin];
+
+  if (!codigo) {
+    mostrarErroLogin("Digite o código de acesso.");
+    elLoginCodigo.focus();
+    return;
+  }
+
+  if (!acesso || codigo !== acesso.codigo) {
+    mostrarErroLogin(`Código inválido para o perfil ${acesso ? acesso.nome : "selecionado"}. Tente novamente.`);
+    const card = document.querySelector(".login-card");
+    card.classList.remove("shake");
+    void card.offsetWidth;
+    card.classList.add("shake");
+    elLoginCodigo.focus();
+    elLoginCodigo.select();
+    return;
+  }
+
+  salvarSessaoAcesso(perfilSelecionadoLogin);
+  elLoginCodigo.value = "";
+  esconderErroLogin();
+  abrirAplicativo(perfilSelecionadoLogin, true);
+  if (isSupabaseConfigured && navigator.onLine) {
+    sincronizarDaNuvem(true);
+  }
+});
+
+document.getElementById("btnSair").addEventListener("click", () => {
+  limparSessaoAcesso();
+  resetarFormularioEntrada(elEntradaData.value || dataHojeISO);
+  resetarFormularioSaida(elSaidaData.value || dataHojeISO);
+  bloquearAplicativo();
+  selecionarPerfilLogin("admin");
+  elLoginCodigo.value = "";
+  elLoginCodigo.type = "password";
+  const btnOlho = document.getElementById("btnToggleCodigo");
+  btnOlho.textContent = "👁️";
+  btnOlho.setAttribute("aria-label", "Mostrar código");
+  elLoginCodigo.focus();
+});
+
 // Suporte a atalhos do manifesto (?aba=entrada|saida|lancamentos-mes|fluxo-mes)
 const params = new URLSearchParams(window.location.search);
 const abaInicial = params.get("aba");
@@ -1555,7 +1750,15 @@ if (abaInicial) {
   renderizarTudo();
 }
 
-// Inicialização do carregamento automático de dados
-if (isSupabaseConfigured && navigator.onLine) {
-  sincronizarDaNuvem(true);
+// Sessão de acesso: entra direto se já autenticado nesta sessão; senão mostra a tela de código
+selecionarPerfilLogin("admin");
+const sessaoSalva = lerSessaoAcesso();
+if (sessaoSalva) {
+  abrirAplicativo(sessaoSalva);
+  if (isSupabaseConfigured && navigator.onLine) {
+    sincronizarDaNuvem(true);
+  }
+} else {
+  bloquearAplicativo();
+  elLoginCodigo.focus();
 }

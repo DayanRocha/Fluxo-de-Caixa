@@ -19,6 +19,53 @@
   <link rel="stylesheet" href="./css/styles.css" />
 </head>
 <body>
+  <!-- TELA DE ACESSO (LOGIN POR CÓDIGO) -->
+  <div class="login-screen" id="telaLogin">
+    <div class="login-card">
+      <div class="login-brand">
+        <img src="./icons/icon.svg" alt="Ícone Ricca Hortaliças" class="login-brand-icon" width="64" height="64" />
+        <h1>Ricca Hortaliças</h1>
+        <p>Fluxo de Caixa • Acesso restrito</p>
+      </div>
+
+      <form id="formLogin" novalidate>
+        <div class="login-profile-group" role="radiogroup" aria-label="Tipo de acesso">
+          <button type="button" class="login-profile-btn active" data-login-role="admin" role="radio" aria-checked="true">
+            <span class="login-profile-icon" aria-hidden="true">🔑</span>
+            <strong>Administrador</strong>
+            <small>Acesso completo</small>
+          </button>
+          <button type="button" class="login-profile-btn" data-login-role="user" role="radio" aria-checked="false">
+            <span class="login-profile-icon" aria-hidden="true">👤</span>
+            <strong>Usuário</strong>
+            <small>Uso do dia a dia</small>
+          </button>
+        </div>
+
+        <div class="form-group login-field">
+          <label for="loginCodigo">Código de acesso</label>
+          <div class="login-code-wrap">
+            <input
+              type="password"
+              id="loginCodigo"
+              placeholder="Digite o código do perfil selecionado"
+              autocomplete="off"
+              autocapitalize="off"
+              spellcheck="false"
+              required
+            />
+            <button type="button" class="login-eye-btn" id="btnToggleCodigo" aria-label="Mostrar código" title="Mostrar / ocultar código">👁️</button>
+          </div>
+        </div>
+
+        <p class="login-error hidden" id="loginErro" role="alert"></p>
+
+        <button type="submit" class="btn btn-primary login-submit" id="btnEntrar">Entrar no aplicativo</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="appShell" class="app-shell hidden">
   <div class="container">
     <header class="app-header">
       <div class="brand">
@@ -37,24 +84,31 @@
           <label for="selectedMonth">Mês:</label>
           <input type="month" id="selectedMonth" aria-label="Mês de referência" />
         </div>
-        <button type="button" class="header-btn" id="btnAbrirConfig" title="Configurações do aplicativo">
+        <span class="user-chip" id="chipUsuarioLogado" title="Perfil conectado">
+          <span id="iconePerfilUsuario" aria-hidden="true">🔑</span>
+          <span id="nomePerfilUsuario">Administrador</span>
+        </span>
+        <button type="button" class="header-btn" id="btnAbrirConfig" title="Configurações do aplicativo" data-admin-only>
           ⚙️ Configurações
         </button>
         <button type="button" class="header-btn install-btn hidden" id="btnInstalarApp">
           📲 Instalar App
+        </button>
+        <button type="button" class="header-btn logout-btn" id="btnSair" title="Sair do aplicativo">
+          🚪 Sair
         </button>
       </div>
     </header>
 
     <!-- Navegação em abas para Desktop -->
     <nav class="tabs" role="tablist" aria-label="Seções do aplicativo">
-      <button type="button" class="tab-btn active" data-tab="entrada" role="tab" aria-selected="true">
+      <button type="button" class="tab-btn active" data-tab="entrada" role="tab" aria-selected="true" data-admin-only>
         <span class="tab-icon" aria-hidden="true">🌿</span> Entrada (Pedidos)
       </button>
-      <button type="button" class="tab-btn" data-tab="saida" role="tab" aria-selected="false">
+      <button type="button" class="tab-btn" data-tab="saida" role="tab" aria-selected="false" data-admin-only>
         <span class="tab-icon" aria-hidden="true">💸</span> Saída (Despesas)
       </button>
-      <button type="button" class="tab-btn" data-tab="lancamentos-mes" role="tab" aria-selected="false">
+      <button type="button" class="tab-btn" data-tab="lancamentos-mes" role="tab" aria-selected="false" data-admin-only>
         <span class="tab-icon" aria-hidden="true">📋</span> Lançamentos do Mês
         <span class="tab-badge" id="badgeTotalLancamentos">0</span>
       </button>
@@ -65,7 +119,7 @@
 
     <main>
       <!-- ABA 1: ENTRADA (PEDIDOS) -->
-      <section id="tab-entrada" class="tab-panel active" role="tabpanel">
+      <section id="tab-entrada" class="tab-panel active" role="tabpanel" data-admin-only>
         <div class="card">
           <div class="card-head">
             <div>
@@ -196,7 +250,7 @@
       </section>
 
       <!-- ABA 2: SAÍDA (DESPESAS) -->
-      <section id="tab-saida" class="tab-panel" role="tabpanel">
+      <section id="tab-saida" class="tab-panel" role="tabpanel" data-admin-only>
         <div class="card">
           <div class="card-head">
             <div>
@@ -236,7 +290,7 @@
       </section>
 
       <!-- ABA 3: LANÇAMENTOS DO MÊS -->
-      <section id="tab-lancamentos-mes" class="tab-panel" role="tabpanel">
+      <section id="tab-lancamentos-mes" class="tab-panel" role="tabpanel" data-admin-only>
         <div class="card">
           <div class="card-head">
             <div>
@@ -384,7 +438,7 @@
             </div>
             <div class="toolbar-actions">
               <button type="button" class="btn btn-outline" id="btnExportarCSV">Exportar CSV</button>
-              <button type="button" class="btn btn-danger-outline" id="btnLimparMes">Limpar Mês</button>
+              <button type="button" class="btn btn-danger-outline" id="btnLimparMes" data-admin-only>Limpar Mês</button>
             </div>
           </div>
 
@@ -414,15 +468,15 @@
 
   <!-- Barra de navegação inferior para celular (estilo app nativo) -->
   <nav class="bottom-nav" aria-label="Navegação principal mobile">
-    <button type="button" class="bottom-nav-btn active" data-tab="entrada">
+    <button type="button" class="bottom-nav-btn active" data-tab="entrada" data-admin-only>
       <span class="nav-icon" aria-hidden="true">🌿</span>
       <span>Entrada</span>
     </button>
-    <button type="button" class="bottom-nav-btn" data-tab="saida">
+    <button type="button" class="bottom-nav-btn" data-tab="saida" data-admin-only>
       <span class="nav-icon" aria-hidden="true">💸</span>
       <span>Saída</span>
     </button>
-    <button type="button" class="bottom-nav-btn" data-tab="lancamentos-mes">
+    <button type="button" class="bottom-nav-btn" data-tab="lancamentos-mes" data-admin-only>
       <span class="nav-icon" aria-hidden="true">📋</span>
       <span>Mês</span>
       <span class="nav-count-dot hidden" id="mobileBadgeLancamentos">0</span>
@@ -432,6 +486,7 @@
       <span>Fluxo</span>
     </button>
   </nav>
+  </div>
 
   <!-- MODAL: NOTA / FECHAMENTO -->
   <div class="modal-backdrop" id="modalNota" role="dialog" aria-modal="true" aria-labelledby="modalNotaTitulo">

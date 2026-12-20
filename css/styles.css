@@ -2152,13 +2152,239 @@ th {
   }
 }
 
+/* Tela de acesso (login por código) */
+.login-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding:
+    calc(20px + var(--safe-top))
+    calc(16px + var(--safe-right))
+    calc(20px + var(--safe-bottom))
+    calc(16px + var(--safe-left));
+  background:
+    radial-gradient(circle at top right, rgba(21, 128, 61, 0.16), transparent 42%),
+    radial-gradient(circle at bottom left, rgba(15, 118, 110, 0.14), transparent 44%),
+    var(--bg);
+  overflow-y: auto;
+}
+
+.login-card {
+  width: 100%;
+  max-width: 420px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  padding: 28px 24px 26px;
+  box-shadow: var(--shadow-lg);
+}
+
+.login-brand {
+  text-align: center;
+  margin-bottom: 22px;
+}
+
+.login-brand-icon {
+  width: 64px;
+  height: 64px;
+  border-radius: 18px;
+  box-shadow: 0 8px 20px rgba(21, 128, 61, 0.22);
+}
+
+.login-brand h1 {
+  margin-top: 12px;
+  font-size: 1.45rem;
+  color: var(--text);
+}
+
+.login-brand p {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.login-profile-group {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.login-profile-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 14px 10px;
+  border-radius: var(--radius);
+  border: 2px solid var(--border);
+  background: #f8fafc;
+  color: var(--text-soft);
+  cursor: pointer;
+  transition: all 0.15s ease;
+  text-align: center;
+}
+
+.login-profile-btn:hover {
+  border-color: var(--border-strong);
+  background: #f1f5f9;
+}
+
+.login-profile-btn.active {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary-hover);
+  box-shadow: 0 0 0 3px rgba(21, 128, 61, 0.12);
+}
+
+.login-profile-icon {
+  font-size: 1.35rem;
+  line-height: 1;
+}
+
+.login-profile-btn strong {
+  font-size: 0.92rem;
+}
+
+.login-profile-btn small {
+  font-size: 0.72rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.login-profile-btn.active small {
+  color: var(--primary-hover);
+  opacity: 0.85;
+}
+
+.login-field {
+  margin-bottom: 12px;
+}
+
+.login-code-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.login-code-wrap input {
+  padding-right: 54px;
+}
+
+.login-eye-btn {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 38px;
+  height: 38px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  cursor: pointer;
+  font-size: 1.1rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.login-eye-btn:hover {
+  background: #f1f5f9;
+}
+
+.login-error {
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--expense-bg);
+  border: 1px solid var(--expense-border);
+  color: var(--expense);
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.login-submit {
+  width: 100%;
+  min-height: 48px;
+  font-size: 0.95rem;
+}
+
+@keyframes loginShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-7px); }
+  40% { transform: translateX(7px); }
+  60% { transform: translateX(-5px); }
+  80% { transform: translateX(5px); }
+}
+
+.login-card.shake {
+  animation: loginShake 0.36s ease;
+}
+
+@media (max-width: 420px) {
+  .login-card {
+    padding: 24px 18px 22px;
+  }
+}
+
+/* Indicador de perfil conectado e botão Sair */
+.user-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 42px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--primary-soft);
+  border: 1px solid var(--income-border);
+  color: var(--primary-hover);
+  font-size: 0.8rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+@media (min-width: 820px) {
+  .user-chip {
+    min-height: 38px;
+    padding: 6px 12px;
+  }
+}
+
+body.perfil-usuario .user-chip {
+  background: var(--accent-blue-soft);
+  border-color: #bfdbfe;
+  color: #1d4ed8;
+}
+
+/* Perfil Usuário: barra inferior com apenas a aba Fluxo */
+body.perfil-usuario .bottom-nav {
+  grid-template-columns: 1fr;
+}
+
+.header-btn.logout-btn {
+  color: var(--expense);
+  border-color: var(--expense-border);
+}
+
+.header-btn.logout-btn:hover {
+  background: var(--expense-bg);
+  border-color: #fca5a5;
+}
+
 /* Impressão / PDF */
 @media print {
   body {
     background: #fff;
     padding: 0;
   }
-  body > .container,
+  .app-shell,
+  .login-screen,
   .bottom-nav,
   .toast,
   .modal-header,
