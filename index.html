@@ -295,9 +295,12 @@
           <div class="card-head">
             <div>
               <h2>Lançamentos do Mês Selecionado</h2>
-              <span class="card-sub">Todos os pedidos e despesas registrados em <strong id="labelMesLancamentos">—</strong></span>
+              <span class="card-sub">Toque em uma data para abrir o dia e em um lançamento para ver itens e ações em <strong id="labelMesLancamentos">—</strong></span>
             </div>
-            <span id="contadorLancamentos" class="counter-pill">0 registros</span>
+            <div class="card-head-actions">
+              <button type="button" class="btn-toggle-all hidden" id="btnExpandirTodosMes">Expandir todos</button>
+              <span id="contadorLancamentos" class="counter-pill">0 registros</span>
+            </div>
           </div>
 
           <div class="search-bar">
@@ -316,21 +319,7 @@
             </div>
           </div>
 
-          <div class="table-wrap">
-            <table class="responsive-table">
-              <thead>
-                <tr>
-                  <th>Data</th>
-                  <th>Tipo</th>
-                  <th>Empresa / Pedido</th>
-                  <th>Itens / Detalhes</th>
-                  <th>Estimativa / Valor</th>
-                  <th>Ações</th>
-                </tr>
-              </thead>
-              <tbody id="tabelaLancamentosMes"></tbody>
-            </table>
-          </div>
+          <div class="compact-list" id="listaLancamentosMes"></div>
         </div>
       </section>
 
@@ -342,10 +331,11 @@
             <div class="stat-value income" id="totalEntradas">R$ 0,00</div>
             <span class="stat-meta" id="metaEntradas">0 pedidos pagos no mês</span>
           </div>
-          <div class="stat-card stat-pending">
+          <div class="stat-card stat-pending stat-card-clickable" id="cardAReceber" role="button" tabindex="0" aria-label="Ver empresas com pedidos a receber">
             <div class="stat-label">A Receber (Não pagos)</div>
             <div class="stat-value pending" id="totalAReceber">R$ 0,00</div>
             <span class="stat-meta" id="metaAReceber">0 pedidos em aberto</span>
+            <span class="stat-action-link" id="linkVerAReceber">Ver empresas ▸</span>
           </div>
           <div class="stat-card stat-expense">
             <div class="stat-label">Despesas (Saídas)</div>
@@ -577,6 +567,22 @@
           <li>Confirme tocando em <strong>Instalar</strong> / <strong>Adicionar</strong>.</li>
         </ol>
       </div>
+    </div>
+  </div>
+
+  <!-- MODAL: EMPRESAS A RECEBER (NÃO PAGOS) -->
+  <div class="modal-backdrop" id="modalAReceber" role="dialog" aria-modal="true" aria-labelledby="modalAReceberTitulo">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h3 id="modalAReceberTitulo">⏳ Empresas a Receber</h3>
+          <span class="card-sub" id="modalAReceberSub" style="margin-top: 2px;">Pedidos em aberto no mês selecionado</span>
+        </div>
+        <button type="button" class="btn-close-modal" id="btnFecharModalAReceber">✕ Fechar</button>
+      </div>
+
+      <div class="pending-summary-bar" id="resumoModalAReceber"></div>
+      <div class="pending-companies-list" id="listaEmpresasAReceber"></div>
     </div>
   </div>
 

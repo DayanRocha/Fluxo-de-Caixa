@@ -52,6 +52,7 @@ let notaAtualPayload = null;
 let toastTimer = null;
 let deferredInstallPrompt = null;
 let sincronizandoNuvem = false;
+let todosExpandidosMes = false;
 
 // Acesso por código (perfis: Administrador e Usuário)
 const ACESSOS = {
@@ -78,6 +79,9 @@ const elBuscaLancamentos = document.getElementById("buscaLancamentos");
 const elModalNota = document.getElementById("modalNota");
 const elModalConfig = document.getElementById("modalConfig");
 const elModalInstalar = document.getElementById("modalInstalar");
+const elModalAReceber = document.getElementById("modalAReceber");
+const elCardAReceber = document.getElementById("cardAReceber");
+const elBtnExpandirTodosMes = document.getElementById("btnExpandirTodosMes");
 const elToast = document.getElementById("toast");
 const elStatusConexao = document.getElementById("statusConexao");
 const elBtnInstalarApp = document.getElementById("btnInstalarApp");
@@ -265,7 +269,8 @@ function fecharModal(modalEl) {
   if (
     !elModalNota.classList.contains("open") &&
     !elModalConfig.classList.contains("open") &&
-    !elModalInstalar.classList.contains("open")
+    !elModalInstalar.classList.contains("open") &&
+    !elModalAReceber.classList.contains("open")
   ) {
     document.body.style.overflow = "";
   }
@@ -716,6 +721,9 @@ async function alternarPagamentoPedido(id) {
 
   lancamentos = lancamentos.map((l) => (l.id === id ? atualizado : l));
   renderizarTudo();
+  if (elModalAReceber.classList.contains("open")) {
+    renderizarModalAReceber();
+  }
   mostrarToast(
     novoPago
       ? `Pedido de "${item.empresa}" marcado como PAGO (entrou no caixa)!`
@@ -770,6 +778,82 @@ function abrirModalResumoFechamentoMes() {
     texto: gerarTextoResumoFechamentoMes(mesRef, itensMes, empresasSalvas),
     arquivoNome: `resumo-fechamento-${mesRef}.txt`
   });
+}
+
+// Modal: Empresas a Receber (pedidos não pagos do mês)
+function renderizarModalAReceber() {
+  const mesRef = elMonth.value || mesAtual;
+  const mesFormatado = formatarMesBR(mesRef);
+  const pendentes = obterLancamentosDoMes().filter((i) => i.tipo === "pedido" && i.pago === false);
+  const totalGeral = arredondarMoeda(pendentes.reduce((acc, i) => acc + Number(i.valor || 0), 0));
+
+  document.getElementById("modalAReceberSub").textContent = `Pedidos em aberto em ${mesFormatado}`;
+  document.getElementById("resumoModalAReceber").innerHTML = `
+    <span class="pending-summary-label">Total a receber em ${mesFormatado} • ${pendentes.length} ${pendentes.length === 1 ? "pedido" : "pedidos"}</span>
+    <span class="pending-summary-value">${formatarMoeda(totalGeral)}</span>
+  `;
+
+  const listaEl = document.getElementById("listaEmpresasAReceber");
+  if (pendentes.length === 0) {
+    listaEl.innerHTML = `<div class="compact-empty-state">Nenhum pedido a receber em ${mesFormatado}. Tudo quitado! ✅</div>`;
+    return;
+  }
+
+  const grupos = new Map();
+  pendentes.forEach((p) => {
+    const chave = normalizarTexto(p.empresa || "Sem Empresa");
+    if (!grupos.has(chave)) {
+      grupos.set(chave, { nome: p.empresa || "Sem Empresa", pedidos: [] });
+    }
+    grupos.get(chave).pedidos.push(p);
+  });
+
+  const ordenados = Array.from(grupos.values())
+    .map((g) => ({
+      ...g,
+      total: arredondarMoeda(g.pedidos.reduce((acc, p) => acc + Number(p.valor || 0), 0))
+    }))
+    .sort((a, b) => b.total - a.total);
+
+  listaEl.innerHTML = ordenados
+    .map((g) => {
+      const pedidosHTML = [...g.pedidos]
+        .sort((a, b) => b.data.localeCompare(a.data))
+        .map(
+          (p) => `
+          <div class="pending-order-row">
+            <div class="pending-order-info">
+              <strong>${formatarDataBR(p.data)}</strong> • Ref.: ${escaparHTML(p.pedidoRef || "Pedido")} • ${formatarMacos(p.totalMacos || 0)}
+            </div>
+            <div class="pending-order-right">
+              <span class="pending-order-val">${formatarMoeda(p.valor)}</span>
+              ${ehAdmin() ? `<button type="button" class="btn-pay-sm" data-action="alternar-pagamento" data-id="${escaparHTML(p.id)}">✅ Marcar Pago</button>` : ""}
+            </div>
+          </div>`
+        )
+        .join("");
+
+      return `
+        <div class="pending-company-card">
+          <div class="pending-company-head">
+            <div>
+              <div class="pending-company-name">${escaparHTML(g.nome)}</div>
+              <span class="pending-company-meta">${g.pedidos.length} ${g.pedidos.length === 1 ? "pedido em aberto" : "pedidos em aberto"}</span>
+            </div>
+            <span class="pending-company-total">${formatarMoeda(g.total)}</span>
+          </div>
+          <div class="pending-orders-list">${pedidosHTML}</div>
+          <div class="pending-company-foot">
+            <button type="button" class="btn-note-sm" data-action="fechamento-empresa" data-empresa="${escaparHTML(g.nome)}">Fechamento / Enviar</button>
+          </div>
+        </div>`;
+    })
+    .join("");
+}
+
+function abrirModalAReceber() {
+  renderizarModalAReceber();
+  abrirModal(elModalAReceber);
 }
 
 // Consultas e renderização
@@ -885,6 +969,93 @@ function renderizarBadgesMes(qtd) {
   mobileBadge.classList.toggle("hidden", qtd === 0);
 }
 
+// Lista compacta e expansível de lançamentos do mês
+function criarEntradaCompactaHTML(item) {
+  const isPedido = item.tipo === "pedido";
+  const pago = isPedido && item.pago !== false;
+  const entryClass = !isPedido ? "entry-despesa" : pago ? "entry-pago" : "entry-pendente";
+  const sinal = isPedido ? "+" : "-";
+  const amountClass = !isPedido ? "val-expense" : pago ? "val-income" : "val-pending";
+
+  let titulo = "";
+  let statusClasse = "";
+  let statusTexto = "";
+  let meta = "";
+  let corpo = "";
+  let acoes = "";
+
+  if (isPedido) {
+    const lista = Array.isArray(item.itens) ? item.itens : [];
+    titulo = escaparHTML(item.empresa || "Sem Empresa");
+    statusClasse = pago ? "pago" : "pendente";
+    statusTexto = pago ? "✅ Pago" : "⏳ A receber";
+    meta = `Ref.: ${escaparHTML(item.pedidoRef || "Pedido")} • ${formatarMacos(item.totalMacos || 0)} • ${lista.length} ${lista.length === 1 ? "item" : "itens"}`;
+
+    const itensHTML = lista.length
+      ? `<div class="compact-items-list">${lista
+          .map(
+            (it) => `
+          <div class="compact-item-row">
+            <span><strong>${escaparHTML(it.nome)}</strong> — ${formatarMacos(it.qtd)} × ${formatarMoeda(it.preco)}</span>
+            <span class="compact-item-price">${formatarMoeda(it.subtotal)}</span>
+          </div>`
+          )
+          .join("")}</div>`
+      : "";
+
+    const notaPagamento = pago
+      ? (item.dataPagamento && item.dataPagamento !== item.data
+          ? `Pago em ${formatarDataBR(item.dataPagamento)}`
+          : "Entrou no caixa")
+      : "A receber — ainda não entrou no caixa";
+
+    const botaoPagar = pago
+      ? `<button type="button" class="btn-edit-sm" data-action="alternar-pagamento" data-id="${escaparHTML(item.id)}">Marcar A receber</button>`
+      : `<button type="button" class="btn-pay-sm" data-action="alternar-pagamento" data-id="${escaparHTML(item.id)}">✅ Marcar Pago</button>`;
+
+    corpo = `${itensHTML}<div class="compact-entry-note">${notaPagamento}</div>`;
+    acoes = `
+      ${ehAdmin() ? botaoPagar : ""}
+      <button type="button" class="btn-note-sm" data-action="nota-pedido" data-id="${escaparHTML(item.id)}">Nota / Resumo</button>
+      ${ehAdmin() ? `<button type="button" class="btn-edit-sm" data-action="editar-lancamento" data-id="${escaparHTML(item.id)}">Editar</button>
+      <button type="button" class="btn-danger-sm" data-action="excluir-lancamento" data-id="${escaparHTML(item.id)}">Excluir</button>` : ""}`;
+  } else {
+    titulo = escaparHTML(item.titulo || "Despesa");
+    statusClasse = "despesa";
+    statusTexto = "💸 Despesa";
+    const detalhe = String(item.detalhe || "Despesa").trim();
+    meta = detalhe.toLowerCase() === "despesa" ? "" : escaparHTML(detalhe);
+    acoes = ehAdmin()
+      ? `<button type="button" class="btn-edit-sm" data-action="editar-lancamento" data-id="${escaparHTML(item.id)}">Editar</button>
+         <button type="button" class="btn-danger-sm" data-action="excluir-lancamento" data-id="${escaparHTML(item.id)}">Excluir</button>`
+      : `<span class="compact-entry-note" style="margin: 0;">Somente leitura</span>`;
+  }
+
+  return `
+    <details class="compact-entry ${entryClass}" data-entry-id="${escaparHTML(item.id)}" ${todosExpandidosMes ? "open" : ""}>
+      <summary class="compact-entry-summary">
+        <div class="compact-entry-main">
+          <div class="compact-entry-title-row">
+            <span class="compact-entry-title">${titulo}</span>
+            <span class="compact-status-dot ${statusClasse}">${statusTexto}</span>
+          </div>
+          ${meta ? `<div class="compact-entry-meta">${meta}</div>` : ""}
+        </div>
+        <div class="compact-entry-right">
+          <div class="compact-entry-value-col">
+            <span class="compact-entry-amount ${amountClass}">${sinal} ${formatarMoeda(item.valor)}</span>
+          </div>
+          <span class="compact-chevron" aria-hidden="true">▾</span>
+        </div>
+      </summary>
+      <div class="compact-entry-body">
+        ${corpo}
+        <div class="compact-actions">${acoes}</div>
+      </div>
+    </details>
+  `;
+}
+
 function renderizarLancamentosMes(itensMes) {
   const mesFormatado = formatarMesBR(elMonth.value || mesAtual);
   document.getElementById("labelMesLancamentos").textContent = mesFormatado;
@@ -902,16 +1073,71 @@ function renderizarLancamentosMes(itensMes) {
   document.getElementById("contadorLancamentos").textContent =
     `${filtrados.length} ${filtrados.length === 1 ? "registro" : "registros"}`;
 
-  const tbody = document.getElementById("tabelaLancamentosMes");
+  const container = document.getElementById("listaLancamentosMes");
   if (filtrados.length === 0) {
     const msg = itensMes.length === 0
       ? "Nenhum lançamento neste mês ainda."
       : "Nenhum lançamento encontrado para a busca ou filtro atual.";
-    tbody.innerHTML = `<tr class="empty-row"><td colspan="6" class="empty-state">${msg}</td></tr>`;
+    container.innerHTML = `<div class="compact-empty-state">${msg}</div>`;
+    elBtnExpandirTodosMes.classList.add("hidden");
     return;
   }
 
-  tbody.innerHTML = filtrados.map(criarLinhaHTML).join("");
+  elBtnExpandirTodosMes.classList.remove("hidden");
+  elBtnExpandirTodosMes.textContent = todosExpandidosMes ? "Recolher todos" : "Expandir todos";
+
+  // Agrupa os lançamentos por data (do mais recente para o mais antigo)
+  const porData = new Map();
+  filtrados.forEach((item) => {
+    const chave = item.data || "";
+    if (!porData.has(chave)) porData.set(chave, []);
+    porData.get(chave).push(item);
+  });
+
+  const datas = Array.from(porData.keys()).sort((a, b) => b.localeCompare(a));
+  container.innerHTML = datas
+    .map((dataISO) => {
+      const itensDia = porData.get(dataISO);
+      const totalPedidos = arredondarMoeda(
+        itensDia.filter((i) => i.tipo === "pedido").reduce((acc, i) => acc + Number(i.valor || 0), 0)
+      );
+      const totalDespesas = arredondarMoeda(
+        itensDia.filter((i) => i.tipo === "despesa").reduce((acc, i) => acc + Number(i.valor || 0), 0)
+      );
+      const valoresHTML = [
+        totalPedidos > 0
+          ? `<span class="date-group-val income" title="Total de pedidos do dia">+ ${formatarMoeda(totalPedidos)}</span>`
+          : "",
+        totalDespesas > 0
+          ? `<span class="date-group-val expense" title="Total de despesas do dia">- ${formatarMoeda(totalDespesas)}</span>`
+          : ""
+      ].join("");
+
+      return `
+        <details class="date-group" ${todosExpandidosMes ? "open" : ""}>
+          <summary class="date-group-header">
+            <div class="date-group-left">
+              <span class="date-group-chevron" aria-hidden="true">▸</span>
+              <span class="date-group-title">${escaparHTML(formatarDiaComSemana(dataISO))}</span>
+            </div>
+            <div class="date-group-right">
+              ${valoresHTML}
+              <span class="date-group-count">${itensDia.length} ${itensDia.length === 1 ? "registro" : "registros"}</span>
+            </div>
+          </summary>
+          <div class="date-group-items">${itensDia.map(criarEntradaCompactaHTML).join("")}</div>
+        </details>
+      `;
+    })
+    .join("");
+}
+
+function formatarDiaComSemana(dataISO) {
+  const base = formatarDataBR(dataISO);
+  const data = new Date(`${dataISO}T12:00:00`);
+  if (Number.isNaN(data.getTime())) return base;
+  const semana = data.toLocaleDateString("pt-BR", { weekday: "long" });
+  return `${base} • ${semana.charAt(0).toUpperCase()}${semana.slice(1)}`;
 }
 
 function renderizarResumo(itensMes) {
@@ -1157,6 +1383,9 @@ document.addEventListener("click", (e) => {
   }
 
   if (action === "fechamento-empresa") {
+    if (elModalAReceber.classList.contains("open")) {
+      fecharModal(elModalAReceber);
+    }
     abrirFechamentoEmpresa(target.dataset.empresa);
   }
 });
@@ -1328,7 +1557,7 @@ document.getElementById("formEntrada").addEventListener("submit", async (e) => {
     renderizarSugestoesHortalicas();
     elMonth.value = data.slice(0, 7);
     resetarFormularioEntrada(data);
-    ativarAba("lancamentos-mes");
+    renderizarTudo();
   } finally {
     btnSubmit.disabled = false;
     if (lancamentoEditandoId) {
@@ -1382,7 +1611,7 @@ document.getElementById("formSaida").addEventListener("submit", async (e) => {
 
     elMonth.value = data.slice(0, 7);
     resetarFormularioSaida(data);
-    ativarAba("lancamentos-mes");
+    renderizarTudo();
   } finally {
     btnSubmit.disabled = false;
     if (lancamentoEditandoId) {
@@ -1549,6 +1778,37 @@ document.addEventListener("keydown", (e) => {
     if (elModalInstalar.classList.contains("open")) {
       fecharModal(elModalInstalar);
     }
+    if (elModalAReceber.classList.contains("open")) {
+      fecharModal(elModalAReceber);
+    }
+  }
+});
+
+// Expandir / recolher todos os lançamentos da lista compacta
+elBtnExpandirTodosMes.addEventListener("click", () => {
+  todosExpandidosMes = !todosExpandidosMes;
+  document.querySelectorAll("#listaLancamentosMes .date-group, #listaLancamentosMes .compact-entry").forEach((entry) => {
+    entry.open = todosExpandidosMes;
+  });
+  elBtnExpandirTodosMes.textContent = todosExpandidosMes ? "Recolher todos" : "Expandir todos";
+});
+
+// Card "A Receber" -> modal de empresas com pedidos em aberto
+elCardAReceber.addEventListener("click", abrirModalAReceber);
+elCardAReceber.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" || e.key === " ") {
+    e.preventDefault();
+    abrirModalAReceber();
+  }
+});
+
+document.getElementById("btnFecharModalAReceber").addEventListener("click", () => {
+  fecharModal(elModalAReceber);
+});
+
+elModalAReceber.addEventListener("click", (e) => {
+  if (e.target === elModalAReceber) {
+    fecharModal(elModalAReceber);
   }
 });
 
