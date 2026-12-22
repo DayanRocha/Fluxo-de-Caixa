@@ -67,7 +67,6 @@ let perfilSelecionadoLogin = "admin";
 const elMonth = document.getElementById("selectedMonth");
 const elEntradaData = document.getElementById("entradaData");
 const elEntradaDataPagamento = document.getElementById("entradaDataPagamento");
-const elEntradaPedidoRef = document.getElementById("entradaPedidoRef");
 const elEntradaEmpresa = document.getElementById("entradaEmpresa");
 const elSaidaData = document.getElementById("saidaData");
 const elSaidaDescricao = document.getElementById("saidaDescricao");
@@ -641,7 +640,6 @@ function editarLancamento(id) {
     ativarAba("entrada");
     elEntradaData.value = item.data || dataHojeISO;
     elEntradaEmpresa.value = item.empresa || "";
-    elEntradaPedidoRef.value = item.pedidoRef && item.pedidoRef !== "Pedido" ? item.pedidoRef : "";
     const isPago = item.pago !== false;
     elEntradaDataPagamento.value = isPago ? (item.dataPagamento || item.data || dataHojeISO) : (item.data || dataHojeISO);
     atualizarStatusPagamentoUI(isPago);
@@ -733,6 +731,11 @@ async function alternarPagamentoPedido(id) {
 
 // Modais de Nota e Fechamento
 function mostrarPayloadNoModal(payload) {
+  const relatorio = document.getElementById("relatorioImpressao");
+  if (relatorio) {
+    relatorio.classList.add("hidden");
+    relatorio.innerHTML = "";
+  }
   notaAtualPayload = payload;
   document.getElementById("modalNotaTitulo").textContent = payload.titulo;
   document.getElementById("conteudoNotaTexto").textContent = payload.texto;
@@ -770,14 +773,78 @@ function abrirFechamentoEmpresa(empresaNome) {
   });
 }
 
-function abrirModalResumoFechamentoMes() {
+// Relatório formatado para impressão / Salvar como PDF
+function gerarRelatorioImpressaoHTML(mesRef, itensMes) {
+  const mesFormatado = formatarMesBR(mesRef);
+  const pedidos = itensMes.filter((i) => i.tipo === "pedido");
+  const pagos = pedidos.filter((i) => i.pago !== false);
+  const pendentes = pedidos.filter((i) => i.pago === false);
+  const despesas = itensMes.filter((i) => i.tipo === "despesa");
+  const entradas = arredondarMoeda(pagos.reduce((acc, i) => acc + Number(i.valor || 0), 0));
+  const aReceber = arredondarMoeda(pendentes.reduce((acc, i) => acc + Number(i.valor || 0), 0));
+  const saidas = arredondarMoeda(despesas.reduce((acc, i) => acc + Number(i.valor || 0), 0));
+  const saldo = arredondarMoeda(entradas - saidas);
+  const macos = pedidos.reduce((acc, i) => acc + Number(i.totalMacos || 0), 0);
+  const fechamentos = obterFechamentosPorEmpresaMes(itensMes, empresasSalvas)
+    .slice()
+    .sort((a, b) => b.totalEstimado - a.totalEstimado);
+
+  const empresasHTML = fechamentos.length
+    ? `<table class="relatorio-table">
+        <thead>
+          <tr><th>Empresa</th><th>Pedidos</th><th>Maços</th><th>Estimado</th><th>A receber</th></tr>
+        </thead>
+        <tbody>${fechamentos
+          .map(
+            (e) => `
+          <tr>
+            <td>${escaparHTML(e.empresa)}</td>
+            <td>${e.qtdPedidos}</td>
+            <td>${formatarMacos(e.totalMacos)}</td>
+            <td>${formatarMoeda(e.totalEstimado)}</td>
+            <td>${e.totalPendente > 0 ? formatarMoeda(e.totalPendente) : "—"}</td>
+          </tr>`
+          )
+          .join("")}</tbody>
+      </table>`
+    : `<p class="relatorio-vazio">Nenhuma empresa com lançamentos neste mês.</p>`;
+
+  return `
+    <div class="relatorio-cabecalho">
+      <img src="./icons/icon.svg" alt="" width="48" height="48" />
+      <div>
+        <h1>Ricca Hortaliças</h1>
+        <p>Resumo do Fechamento Mensal • ${mesFormatado}</p>
+      </div>
+    </div>
+    <div class="relatorio-kpis">
+      <div><span>Entradas Pagas</span><strong>${formatarMoeda(entradas)}</strong></div>
+      <div><span>A Receber</span><strong>${formatarMoeda(aReceber)}</strong></div>
+      <div><span>Despesas</span><strong>${formatarMoeda(saidas)}</strong></div>
+      <div><span>Saldo em Caixa</span><strong>${formatarMoeda(saldo)}</strong></div>
+      <div><span>Total de Maços</span><strong>${macos}</strong></div>
+    </div>
+    <h2>Fechamento por Empresa</h2>
+    ${empresasHTML}
+    <h2>Resumo Completo</h2>
+    <pre class="relatorio-texto">${escaparHTML(gerarTextoResumoFechamentoMes(mesRef, itensMes, empresasSalvas))}</pre>
+    <p class="relatorio-rodape">Gerado em ${formatarDataBR(obterDataHojeLocalISO())} • Ricca Hortaliças — Fluxo de Caixa</p>
+  `;
+}
+
+function imprimirResumoFechamentoMes() {
   const mesRef = elMonth.value || mesAtual;
-  const itensMes = obterLancamentosDoMes();
-  mostrarPayloadNoModal({
-    titulo: `Resumo do Fechamento — ${formatarMesBR(mesRef)}`,
-    texto: gerarTextoResumoFechamentoMes(mesRef, itensMes, empresasSalvas),
-    arquivoNome: `resumo-fechamento-${mesRef}.txt`
-  });
+  const relatorio = document.getElementById("relatorioImpressao");
+  relatorio.innerHTML = gerarRelatorioImpressaoHTML(mesRef, obterLancamentosDoMes());
+  relatorio.classList.remove("hidden");
+
+  const limparRelatorio = () => {
+    relatorio.classList.add("hidden");
+    relatorio.innerHTML = "";
+    window.removeEventListener("afterprint", limparRelatorio);
+  };
+  window.addEventListener("afterprint", limparRelatorio);
+  setTimeout(() => window.print(), 80);
 }
 
 // Modal: Empresas a Receber (pedidos não pagos do mês)
@@ -823,7 +890,7 @@ function renderizarModalAReceber() {
           (p) => `
           <div class="pending-order-row">
             <div class="pending-order-info">
-              <strong>${formatarDataBR(p.data)}</strong> • Ref.: ${escaparHTML(p.pedidoRef || "Pedido")} • ${formatarMacos(p.totalMacos || 0)}
+              <strong>${formatarDataBR(p.data)}</strong> • ${trechoRefPedido(p)}${formatarMacos(p.totalMacos || 0)}
             </div>
             <div class="pending-order-right">
               <span class="pending-order-val">${formatarMoeda(p.valor)}</span>
@@ -881,6 +948,12 @@ function correspondeBusca(item, termoNormalizado) {
   return alvo.includes(termoNormalizado);
 }
 
+// Mostra a referência apenas em registros antigos que realmente tenham uma
+function trechoRefPedido(item) {
+  const ref = String(item.pedidoRef || "").trim();
+  return ref && ref.toLowerCase() !== "pedido" ? `Ref.: ${escaparHTML(ref)} • ` : "";
+}
+
 function criarLinhaHTML(item) {
   const isPedido = item.tipo === "pedido";
   const badgeClass = isPedido ? "badge-pedido" : "badge-despesa";
@@ -921,7 +994,7 @@ function criarLinhaHTML(item) {
         <td data-label="Empresa">
           <div>
             <strong>${escaparHTML(item.empresa || "")}</strong>
-            <span class="sub-detail">Ref.: ${escaparHTML(item.pedidoRef || "Pedido")} • ${formatarMacos(item.totalMacos || 0)}</span>
+            <span class="sub-detail">${trechoRefPedido(item)}${formatarMacos(item.totalMacos || 0)}</span>
           </div>
         </td>
         <td data-label="Itens" class="cell-block">${itensHTML}</td>
@@ -989,7 +1062,7 @@ function criarEntradaCompactaHTML(item) {
     titulo = escaparHTML(item.empresa || "Sem Empresa");
     statusClasse = pago ? "pago" : "pendente";
     statusTexto = pago ? "✅ Pago" : "⏳ A receber";
-    meta = `Ref.: ${escaparHTML(item.pedidoRef || "Pedido")} • ${formatarMacos(item.totalMacos || 0)} • ${lista.length} ${lista.length === 1 ? "item" : "itens"}`;
+    meta = `${trechoRefPedido(item)}${formatarMacos(item.totalMacos || 0)} • ${lista.length} ${lista.length === 1 ? "item" : "itens"}`;
 
     const itensHTML = lista.length
       ? `<div class="compact-items-list">${lista
@@ -1199,7 +1272,7 @@ function renderizarResumo(itensMes) {
 }
 
 function renderizarFechamentoEmpresas(itensMes) {
-  const tbody = document.getElementById("tabelaFechamentoEmpresas");
+  const container = document.getElementById("listaFechamentoEmpresas");
   const grafico = document.getElementById("graficoEmpresas");
   const lista = obterFechamentosPorEmpresaMes(itensMes, empresasSalvas);
 
@@ -1232,27 +1305,25 @@ function renderizarFechamentoEmpresas(itensMes) {
   }
 
   if (lista.length === 0) {
-    tbody.innerHTML = `<tr class="empty-row"><td colspan="5" class="empty-state">Nenhuma empresa salva ou pedido registrado neste mês.</td></tr>`;
+    container.innerHTML = `<div class="compact-empty-state">Nenhuma empresa salva ou pedido registrado neste mês.</div>`;
     return;
   }
 
-  tbody.innerHTML = lista
+  container.innerHTML = [...lista]
+    .sort((a, b) => b.totalEstimado - a.totalEstimado)
     .map(
       (emp) => `
-      <tr>
-        <td data-label="Empresa"><strong>${escaparHTML(emp.empresa)}</strong></td>
-        <td data-label="Pedidos">${emp.qtdPedidos} ${emp.qtdPedidos === 1 ? "pedido" : "pedidos"}</td>
-        <td data-label="Maços">${formatarMacos(emp.totalMacos)}</td>
-        <td data-label="Estimado" class="val-income">
-          <div>
-            ${formatarMoeda(emp.totalEstimado)}
-            ${emp.totalPendente > 0 ? `<span class="sub-detail" style="color: #b45309;">A receber: ${formatarMoeda(emp.totalPendente)}</span>` : ""}
-          </div>
-        </td>
-        <td class="cell-actions">
+      <div class="company-closing-card">
+        <div class="company-closing-info">
+          <strong>${escaparHTML(emp.empresa)}</strong>
+          <span>${emp.qtdPedidos} ${emp.qtdPedidos === 1 ? "pedido" : "pedidos"} • ${formatarMacos(emp.totalMacos)}</span>
+          ${emp.totalPendente > 0 ? `<span class="company-closing-pending">A receber: ${formatarMoeda(emp.totalPendente)}</span>` : ""}
+        </div>
+        <div class="company-closing-right">
+          <span class="company-closing-total">${formatarMoeda(emp.totalEstimado)}</span>
           <button type="button" class="btn-note-sm" data-action="fechamento-empresa" data-empresa="${escaparHTML(emp.empresa)}">Fechamento / Enviar</button>
-        </td>
-      </tr>
+        </div>
+      </div>
     `
     )
     .join("");
@@ -1271,6 +1342,9 @@ function renderizarFluxo(itensMes) {
         ? itensMes.filter((item) => item.tipo === "pedido" && item.pago === false)
         : itensMes.filter((item) => item.tipo === filtroFluxo);
 
+  document.getElementById("contadorDetalhamentoFluxo").textContent =
+    `${filtrados.length} ${filtrados.length === 1 ? "registro" : "registros"}`;
+
   const tbody = document.getElementById("tabelaFluxo");
   if (filtrados.length === 0) {
     tbody.innerHTML = `<tr class="empty-row"><td colspan="6" class="empty-state">Nenhum registro encontrado para este filtro no mês selecionado.</td></tr>`;
@@ -1279,7 +1353,27 @@ function renderizarFluxo(itensMes) {
   tbody.innerHTML = filtrados.map(criarLinhaHTML).join("");
 }
 
+// Dropdown de meses: reúne meses com lançamentos + mês atual, do mais recente ao mais antigo
+function atualizarOpcoesMes() {
+  if (!elMonth.value) elMonth.value = mesAtual;
+  const selecionado = elMonth.value;
+  const meses = new Set(
+    lancamentos
+      .map((l) => String(l.data || "").slice(0, 7))
+      .filter((m) => /^\d{4}-\d{2}$/.test(m))
+  );
+  meses.add(mesAtual);
+  meses.add(selecionado);
+
+  elMonth.innerHTML = Array.from(meses)
+    .sort((a, b) => b.localeCompare(a))
+    .map((mes) => `<option value="${mes}">${formatarMesBR(mes)}</option>`)
+    .join("");
+  elMonth.value = selecionado;
+}
+
 function renderizarTudo() {
+  atualizarOpcoesMes();
   const itensMes = obterLancamentosDoMes();
   renderizarBadgesMes(itensMes.length);
   renderizarLancamentosMes(itensMes);
@@ -1493,7 +1587,6 @@ document.getElementById("formEntrada").addEventListener("submit", async (e) => {
   e.preventDefault();
   const data = elEntradaData.value;
   const empresa = elEntradaEmpresa.value.trim();
-  const pedidoRef = elEntradaPedidoRef.value.trim();
 
   const nomeAtual = elItemNome.value.trim();
   const qtdAtual = parseFloat(elItemQtd.value) || 0;
@@ -1530,7 +1623,7 @@ document.getElementById("formEntrada").addEventListener("submit", async (e) => {
       tipo: "pedido",
       data,
       empresa,
-      pedidoRef: pedidoRef || "Pedido",
+      pedidoRef: "Pedido",
       itens: itensRascunho.map((i) => ({ ...i })),
       totalMacos,
       pago: entradaPago,
@@ -1667,7 +1760,7 @@ document.getElementById("btnCopiarResumoFechamento").addEventListener("click", a
   mostrarToast(ok ? "Resumo do fechamento copiado!" : "Não foi possível copiar.");
 });
 
-document.getElementById("btnAbrirModalResumoFechamento").addEventListener("click", abrirModalResumoFechamentoMes);
+document.getElementById("btnAbrirModalResumoFechamento").addEventListener("click", imprimirResumoFechamentoMes);
 
 // Exportar CSV e Limpar Mês
 document.getElementById("btnExportarCSV").addEventListener("click", () => {

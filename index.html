@@ -82,7 +82,7 @@
       <div class="header-controls">
         <div class="month-bar">
           <label for="selectedMonth">Mês:</label>
-          <input type="month" id="selectedMonth" aria-label="Mês de referência" />
+          <select id="selectedMonth" aria-label="Mês de referência"></select>
         </div>
         <span class="user-chip" id="chipUsuarioLogado" title="Perfil conectado">
           <span id="iconePerfilUsuario" aria-hidden="true">🔑</span>
@@ -134,15 +134,9 @@
           </div>
 
           <form id="formEntrada">
-            <div class="grid-2-top">
-              <div class="form-group">
-                <label for="entradaData">Data</label>
-                <input type="date" id="entradaData" required />
-              </div>
-              <div class="form-group">
-                <label for="entradaPedidoRef">Nº / Ref. Pedido (opcional)</label>
-                <input type="text" id="entradaPedidoRef" placeholder="Ex.: #015" autocomplete="off" />
-              </div>
+            <div class="form-group">
+              <label for="entradaData">Data</label>
+              <input type="date" id="entradaData" required />
             </div>
 
             <div class="form-group">
@@ -383,14 +377,17 @@
               <button type="button" class="btn btn-primary" id="btnSalvarResumoFechamentoTXT">💾 Baixar (.TXT)</button>
               <button type="button" class="btn btn-whatsapp" id="btnWhatsResumoFechamento">WhatsApp</button>
               <button type="button" class="btn btn-outline" id="btnCopiarResumoFechamento">Copiar</button>
-              <button type="button" class="btn btn-outline" id="btnAbrirModalResumoFechamento">Visualizar / Imprimir</button>
+              <button type="button" class="btn btn-outline" id="btnAbrirModalResumoFechamento">📄 Visualizar / Imprimir PDF</button>
             </div>
           </div>
-          <div class="closing-preview-box" id="previaResumoFechamentoMes"></div>
+          <details class="preview-details" id="detalhesPreviaResumo">
+            <summary class="preview-toggle">📄 Ver prévia do resumo completo</summary>
+            <div class="closing-preview-box" id="previaResumoFechamentoMes"></div>
+          </details>
         </div>
 
         <!-- Fechamento Mensal por Empresa -->
-        <div class="card">
+        <div class="card closing-companies-card">
           <div class="card-head">
             <div>
               <h2>Fechamento Mensal por Empresa</h2>
@@ -399,53 +396,48 @@
             <span id="contadorEmpresasFechamento" class="counter-pill">0 empresas</span>
           </div>
 
-          <div id="graficoEmpresas" class="company-chart hidden" style="margin-bottom: 16px;"></div>
+          <div id="graficoEmpresas" class="company-chart hidden"></div>
 
-          <div class="table-wrap">
-            <table class="responsive-table">
-              <thead>
-                <tr>
-                  <th>Empresa</th>
-                  <th>Pedidos no Mês</th>
-                  <th>Total de Maços</th>
-                  <th>Fechamento Estimado</th>
-                  <th>Ação</th>
-                </tr>
-              </thead>
-              <tbody id="tabelaFechamentoEmpresas"></tbody>
-            </table>
-          </div>
+          <div class="company-closing-list" id="listaFechamentoEmpresas"></div>
         </div>
 
-        <!-- Detalhamento filtrável + CSV -->
-        <div class="card">
-          <div class="toolbar">
-            <div class="filter-group" id="filtrosFluxo">
-              <button type="button" class="filter-btn active" data-filter="todos">Todos</button>
-              <button type="button" class="filter-btn" data-filter="pedido">Apenas Pedidos</button>
-              <button type="button" class="filter-btn" data-filter="pendente">A receber</button>
-              <button type="button" class="filter-btn" data-filter="despesa">Apenas Despesas</button>
-            </div>
+        <!-- Detalhamento filtrável + CSV (recolhível por padrão) -->
+        <div class="card fluxo-detalhes-card">
+          <div class="toolbar fluxo-detalhes-toolbar">
+            <details class="fluxo-detalhes" id="detalhamentoFluxo">
+              <summary class="fluxo-detalhes-summary">
+                <span class="fluxo-detalhes-title">📋 Detalhamento dos Lançamentos</span>
+                <span class="counter-pill" id="contadorDetalhamentoFluxo">0 registros</span>
+                <span class="compact-chevron" aria-hidden="true">▾</span>
+              </summary>
+              <div class="fluxo-detalhes-body">
+                <div class="filter-group" id="filtrosFluxo">
+                  <button type="button" class="filter-btn active" data-filter="todos">Todos</button>
+                  <button type="button" class="filter-btn" data-filter="pedido">Apenas Pedidos</button>
+                  <button type="button" class="filter-btn" data-filter="pendente">A receber</button>
+                  <button type="button" class="filter-btn" data-filter="despesa">Apenas Despesas</button>
+                </div>
+                <div class="table-wrap">
+                  <table class="responsive-table">
+                    <thead>
+                      <tr>
+                        <th>Data</th>
+                        <th>Tipo</th>
+                        <th>Empresa / Pedido</th>
+                        <th>Itens / Detalhes</th>
+                        <th>Estimativa / Valor</th>
+                        <th>Ações</th>
+                      </tr>
+                    </thead>
+                    <tbody id="tabelaFluxo"></tbody>
+                  </table>
+                </div>
+              </div>
+            </details>
             <div class="toolbar-actions">
               <button type="button" class="btn btn-outline" id="btnExportarCSV">Exportar CSV</button>
               <button type="button" class="btn btn-danger-outline" id="btnLimparMes" data-admin-only>Limpar Mês</button>
             </div>
-          </div>
-
-          <div class="table-wrap">
-            <table class="responsive-table">
-              <thead>
-                <tr>
-                  <th>Data</th>
-                  <th>Tipo</th>
-                  <th>Empresa / Pedido</th>
-                  <th>Itens / Detalhes</th>
-                  <th>Estimativa / Valor</th>
-                  <th>Ações</th>
-                </tr>
-              </thead>
-              <tbody id="tabelaFluxo"></tbody>
-            </table>
           </div>
         </div>
       </section>
@@ -585,6 +577,9 @@
       <div class="pending-companies-list" id="listaEmpresasAReceber"></div>
     </div>
   </div>
+
+  <!-- Relatório formatado exclusivo para impressão / Salvar como PDF -->
+  <div class="relatorio-impressao hidden" id="relatorioImpressao" aria-hidden="true"></div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
