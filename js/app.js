@@ -910,9 +910,11 @@ function renderizarModalAReceber() {
             <span class="pending-company-total">${formatarMoeda(g.total)}</span>
           </div>
           <div class="pending-orders-list">${pedidosHTML}</div>
-          <div class="pending-company-foot">
-            <button type="button" class="btn-note-sm" data-action="fechamento-empresa" data-empresa="${escaparHTML(g.nome)}">Fechamento / Enviar</button>
-          </div>
+          ${ehAdmin()
+            ? `<div class="pending-company-foot">
+                <button type="button" class="btn-note-sm" data-action="fechamento-empresa" data-empresa="${escaparHTML(g.nome)}">Fechamento / Enviar</button>
+              </div>`
+            : ""}
         </div>`;
     })
     .join("");

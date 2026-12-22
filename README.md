@@ -38,7 +38,7 @@ Os dados são salvos **diretamente no Supabase** (sem `localStorage`), nas tabel
 Ao abrir o app, é exibida uma tela de acesso por código com dois perfis:
 
 - **Administrador** — acesso completo (inclui Configurações, Limpar Mês, editar/excluir lançamentos, alterar status de pagamento e editar/excluir empresas salvas).
-- **Usuário** — acesso somente à tela **Fluxo do Mês** (visualiza resumo, balanço, fechamento por empresa, notas/resumos, exportação CSV/TXT, WhatsApp/impressão e instalação do app). As abas Entrada, Saída e Lançamentos do Mês ficam ocultas e bloqueadas, assim como as ações administrativas.
+- **Usuário** — acesso somente à tela **Fluxo do Mês**, em modo de consulta: vê os indicadores do mês, o Balanço Visual e, ao clicar no card **A Receber**, a lista de empresas e pedidos em aberto (somente leitura, sem botões de ação). Ficam ocultos e bloqueados: as abas Entrada, Saída e Lançamentos do Mês, os cards Resumo Geral, Fechamento Mensal por Empresa e Detalhamento dos Lançamentos, além de todas as ações administrativas.
 
 A sessão fica salva no dispositivo (o app só pede o código novamente depois que você clicar no botão **Sair**). Os códigos ficam configurados no início de `js/app.js` (constante `ACESSOS`).
 
