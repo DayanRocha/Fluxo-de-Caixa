@@ -3130,6 +3130,11 @@ body.perfil-usuario .bottom-nav {
   border-color: #fca5a5;
 }
 
+.header-btn.is-loading {
+  opacity: 0.72;
+  cursor: wait;
+}
+
 /* Impressão / Salvar como PDF */
 @media print {
   @page {

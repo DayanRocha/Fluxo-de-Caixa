@@ -53,6 +53,7 @@ let notaAtualPayload = null;
 let toastTimer = null;
 let deferredInstallPrompt = null;
 let sincronizandoNuvem = false;
+let ultimoSyncOkMs = 0;
 let todosExpandidosMes = false;
 
 // Acesso por código (perfis: Administrador e Usuário)
@@ -84,6 +85,7 @@ const elCardAReceber = document.getElementById("cardAReceber");
 const elBtnExpandirTodosMes = document.getElementById("btnExpandirTodosMes");
 const elToast = document.getElementById("toast");
 const elStatusConexao = document.getElementById("statusConexao");
+const elBtnAtualizarDados = document.getElementById("btnAtualizarDados");
 const elBtnInstalarApp = document.getElementById("btnInstalarApp");
 const elTelaLogin = document.getElementById("telaLogin");
 const elAppShell = document.getElementById("appShell");
@@ -299,12 +301,18 @@ async function executarOperacaoSupabase(fn, acaoTexto = "salvar") {
 async function sincronizarDaNuvem(silencioso = false) {
   if (!isSupabaseConfigured || sincronizandoNuvem) return;
   sincronizandoNuvem = true;
+  if (elBtnAtualizarDados) {
+    elBtnAtualizarDados.disabled = true;
+    elBtnAtualizarDados.classList.add("is-loading");
+    elBtnAtualizarDados.textContent = "⏳ Carregando...";
+  }
 
   try {
     const remoto = await buscarDadosDaNuvem();
     lancamentos = remoto.lancamentos;
     empresasSalvas = remoto.empresasSalvas;
     config = remoto.config;
+    ultimoSyncOkMs = Date.now();
 
     if (itemRascunhoEditIndex === null) {
       elItemPreco.value = config.precoPadraoMaco.toFixed(2);
@@ -321,11 +329,17 @@ async function sincronizarDaNuvem(silencioso = false) {
     }
   } catch (err) {
     console.warn("Erro ao carregar dados da nuvem:", err);
-    if (!silencioso) {
-      mostrarToast(`Erro ao carregar dados: ${err.message || "verifique a conexão"}`);
-    }
+    const detalhe = err?.name === "AbortError"
+      ? "tempo limite esgotado (conexão lenta)"
+      : err?.message || "verifique a conexão";
+    mostrarToast(`Não foi possível carregar os dados: ${detalhe}`);
   } finally {
     sincronizandoNuvem = false;
+    if (elBtnAtualizarDados) {
+      elBtnAtualizarDados.disabled = false;
+      elBtnAtualizarDados.classList.remove("is-loading");
+      elBtnAtualizarDados.textContent = "🔄 Atualizar";
+    }
   }
 }
 
@@ -2098,9 +2112,29 @@ document.getElementById("btnApagarTodosDados").addEventListener("click", async (
   mostrarToast("Todos os lançamentos foram apagados.");
 });
 
-// Status Online/Offline
-window.addEventListener("online", atualizarStatusConexao);
+// Status Online/Offline e atualização automática ao voltar a conexão ou reabrir o app
+window.addEventListener("online", () => {
+  atualizarStatusConexao();
+  if (perfilAcesso && isSupabaseConfigured) {
+    sincronizarDaNuvem(true);
+  }
+});
 window.addEventListener("offline", atualizarStatusConexao);
+
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && perfilAcesso && isSupabaseConfigured) {
+    const passouTempo = Date.now() - ultimoSyncOkMs > 30000;
+    if (ultimoSyncOkMs === 0 || passouTempo) {
+      sincronizarDaNuvem(true);
+    }
+  }
+});
+
+if (elBtnAtualizarDados) {
+  elBtnAtualizarDados.addEventListener("click", () => {
+    sincronizarDaNuvem(false);
+  });
+}
 
 // Prompt e instruções de instalação PWA (iPhone e Android)
 const isAppInstalado =
@@ -2219,7 +2253,7 @@ elFormLogin.addEventListener("submit", (e) => {
   elLoginCodigo.value = "";
   esconderErroLogin();
   abrirAplicativo(perfilSelecionadoLogin, true);
-  if (isSupabaseConfigured && navigator.onLine) {
+  if (isSupabaseConfigured) {
     sincronizarDaNuvem(true);
   }
 });
@@ -2259,7 +2293,7 @@ selecionarPerfilLogin("admin");
 const sessaoSalva = lerSessaoAcesso();
 if (sessaoSalva) {
   abrirAplicativo(sessaoSalva);
-  if (isSupabaseConfigured && navigator.onLine) {
+  if (isSupabaseConfigured) {
     sincronizarDaNuvem(true);
   }
 } else {
