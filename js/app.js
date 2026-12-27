@@ -46,6 +46,7 @@ let itemRascunhoEditIndex = null;
 let lancamentoEditandoId = null;
 let entradaPago = true;
 let filtroFluxo = "todos";
+let empresaFiltroFluxo = "";
 let filtroLancamentosMes = "todos";
 let termoBusca = "";
 let notaAtualPayload = null;
@@ -1131,19 +1132,110 @@ function criarEntradaCompactaHTML(item) {
   `;
 }
 
+function renderizarResumoEmpresasFiltro(elContainer, itensBase, { contexto, filtroAtual, empresaAtiva }) {
+  if (!elContainer) return;
+  if (!Array.isArray(itensBase) || itensBase.length === 0) {
+    elContainer.classList.add("hidden");
+    elContainer.innerHTML = "";
+    return;
+  }
+
+  const pedidos = itensBase.filter((i) => i.tipo === "pedido");
+  const despesas = itensBase.filter((i) => i.tipo === "despesa");
+  const chips = [];
+
+  if (pedidos.length > 0) {
+    const mapa = new Map();
+    pedidos.forEach((p) => {
+      const nome = String(p.empresa || "Sem Empresa").trim();
+      const chave = nome.toLowerCase();
+      if (!mapa.has(chave)) {
+        mapa.set(chave, { nome, qtd: 0, total: 0, temPendente: false });
+      }
+      const entry = mapa.get(chave);
+      entry.qtd += 1;
+      entry.total = arredondarMoeda(entry.total + Number(p.valor || 0));
+      if (p.pago === false) entry.temPendente = true;
+    });
+
+    const empresasOrdenadas = Array.from(mapa.values()).sort((a, b) =>
+      a.nome.localeCompare(b.nome, "pt-BR")
+    );
+    const acao = contexto === "fluxo" ? "filtrar-empresa-fluxo" : "filtrar-empresa-mes";
+    const isPendingFilter = filtroAtual === "pendente";
+
+    empresasOrdenadas.forEach((emp) => {
+      const ativa = empresaAtiva && normalizarTexto(empresaAtiva) === normalizarTexto(emp.nome);
+      const clsPendente = isPendingFilter || emp.temPendente ? "pending" : "";
+      chips.push(
+        `<button type="button" class="filter-company-chip ${clsPendente} ${ativa ? "active" : ""}" data-action="${acao}" data-empresa="${escaparHTML(emp.nome)}" title="Toque para filtrar por ${escaparHTML(emp.nome)}">${isPendingFilter ? "⏳" : "🏢"} ${escaparHTML(emp.nome)} (${emp.qtd} • ${formatarMoeda(emp.total)})</button>`
+      );
+    });
+  }
+
+  if (despesas.length > 0 && filtroAtual === "despesa") {
+    const mapaDesp = new Map();
+    despesas.forEach((d) => {
+      const nome = String(d.titulo || "Despesa").trim();
+      const chave = nome.toLowerCase();
+      if (!mapaDesp.has(chave)) {
+        mapaDesp.set(chave, { nome, qtd: 0, total: 0 });
+      }
+      const entry = mapaDesp.get(chave);
+      entry.qtd += 1;
+      entry.total = arredondarMoeda(entry.total + Number(d.valor || 0));
+    });
+    Array.from(mapaDesp.values())
+      .sort((a, b) => b.total - a.total)
+      .forEach((d) => {
+        chips.push(
+          `<span class="filter-company-chip expense">💸 ${escaparHTML(d.nome)} (${d.qtd} • ${formatarMoeda(d.total)})</span>`
+        );
+      });
+  }
+
+  if (chips.length === 0) {
+    elContainer.classList.add("hidden");
+    elContainer.innerHTML = "";
+    return;
+  }
+
+  const label = filtroAtual === "despesa"
+    ? "Despesas neste filtro:"
+    : filtroAtual === "pendente"
+      ? "Empresas a receber:"
+      : "Empresas neste filtro:";
+
+  elContainer.innerHTML = `<span class="filter-companies-label">${label}</span>${chips.join("")}`;
+  elContainer.classList.remove("hidden");
+}
+
 function renderizarLancamentosMes(itensMes) {
   const mesFormatado = formatarMesBR(elMonth.value || mesAtual);
   document.getElementById("labelMesLancamentos").textContent = mesFormatado;
 
-  const termo = normalizarTexto(termoBusca);
-  const filtrados = itensMes.filter((item) => {
+  const itensPorTipo = itensMes.filter((item) => {
     if (filtroLancamentosMes === "pendente") {
-      if (item.tipo !== "pedido" || item.pago !== false) return false;
-    } else if (filtroLancamentosMes !== "todos" && item.tipo !== filtroLancamentosMes) {
+      return item.tipo === "pedido" && item.pago === false;
+    }
+    if (filtroLancamentosMes !== "todos" && item.tipo !== filtroLancamentosMes) {
       return false;
     }
-    return correspondeBusca(item, termo);
+    return true;
   });
+
+  renderizarResumoEmpresasFiltro(
+    document.getElementById("resumoEmpresasMes"),
+    itensPorTipo,
+    {
+      contexto: "mes",
+      filtroAtual: filtroLancamentosMes,
+      empresaAtiva: termoBusca
+    }
+  );
+
+  const termo = normalizarTexto(termoBusca);
+  const filtrados = itensPorTipo.filter((item) => correspondeBusca(item, termo));
 
   document.getElementById("contadorLancamentos").textContent =
     `${filtrados.length} ${filtrados.length === 1 ? "registro" : "registros"}`;
@@ -1188,12 +1280,31 @@ function renderizarLancamentosMes(itensMes) {
           : ""
       ].join("");
 
+      const nomesDia = [];
+      const vistosDia = new Set();
+      itensDia.forEach((i) => {
+        const nome = i.tipo === "pedido"
+          ? String(i.empresa || "Sem Empresa").trim()
+          : `💸 ${String(i.titulo || "Despesa").trim()}`;
+        const chave = nome.toLowerCase();
+        if (nome && !vistosDia.has(chave)) {
+          vistosDia.add(chave);
+          nomesDia.push(escaparHTML(nome));
+        }
+      });
+      const subtituloEmpresas = nomesDia.length > 0
+        ? `<span class="date-group-companies">${nomesDia.join(" • ")}</span>`
+        : "";
+
       return `
         <details class="date-group" ${todosExpandidosMes ? "open" : ""}>
           <summary class="date-group-header">
             <div class="date-group-left">
               <span class="date-group-chevron" aria-hidden="true">▸</span>
-              <span class="date-group-title">${escaparHTML(formatarDiaComSemana(dataISO))}</span>
+              <div class="date-group-title-wrap">
+                <span class="date-group-title">${escaparHTML(formatarDiaComSemana(dataISO))}</span>
+                ${subtituloEmpresas}
+              </div>
             </div>
             <div class="date-group-right">
               ${valoresHTML}
@@ -1337,12 +1448,30 @@ function renderizarFluxo(itensMes) {
     gerarTextoResumoFechamentoMes(elMonth.value || mesAtual, itensMes, empresasSalvas);
   renderizarFechamentoEmpresas(itensMes);
 
-  const filtrados =
+  const baseFiltro =
     filtroFluxo === "todos"
       ? itensMes
       : filtroFluxo === "pendente"
         ? itensMes.filter((item) => item.tipo === "pedido" && item.pago === false)
         : itensMes.filter((item) => item.tipo === filtroFluxo);
+
+  renderizarResumoEmpresasFiltro(
+    document.getElementById("resumoEmpresasFluxo"),
+    baseFiltro,
+    {
+      contexto: "fluxo",
+      filtroAtual: filtroFluxo,
+      empresaAtiva: empresaFiltroFluxo
+    }
+  );
+
+  const filtrados = empresaFiltroFluxo
+    ? baseFiltro.filter(
+        (item) =>
+          item.tipo === "pedido" &&
+          normalizarTexto(item.empresa) === normalizarTexto(empresaFiltroFluxo)
+      )
+    : baseFiltro;
 
   document.getElementById("contadorDetalhamentoFluxo").textContent =
     `${filtrados.length} ${filtrados.length === 1 ? "registro" : "registros"}`;
@@ -1478,6 +1607,23 @@ document.addEventListener("click", (e) => {
     return;
   }
 
+  if (action === "filtrar-empresa-mes") {
+    const emp = target.dataset.empresa || "";
+    const jaAtiva = normalizarTexto(termoBusca) === normalizarTexto(emp);
+    termoBusca = jaAtiva ? "" : emp;
+    elBuscaLancamentos.value = termoBusca;
+    renderizarLancamentosMes(obterLancamentosDoMes());
+    return;
+  }
+
+  if (action === "filtrar-empresa-fluxo") {
+    const emp = target.dataset.empresa || "";
+    const jaAtiva = normalizarTexto(empresaFiltroFluxo) === normalizarTexto(emp);
+    empresaFiltroFluxo = jaAtiva ? "" : emp;
+    renderizarFluxo(obterLancamentosDoMes());
+    return;
+  }
+
   if (action === "fechamento-empresa") {
     if (elModalAReceber.classList.contains("open")) {
       fecharModal(elModalAReceber);
@@ -1493,6 +1639,7 @@ document.querySelectorAll(".tab-btn, .bottom-nav-btn").forEach((btn) => {
 
 // Mudança de mês
 elMonth.addEventListener("change", () => {
+  empresaFiltroFluxo = "";
   if (elMonth.value) {
     const novaData = ajustarDataParaMes(elMonth.value, new Date().getDate());
     elEntradaData.value = novaData;
@@ -1737,6 +1884,7 @@ document.querySelectorAll("[data-filter]").forEach((btn) => {
     document.querySelectorAll("[data-filter]").forEach((b) => b.classList.remove("active"));
     btn.classList.add("active");
     filtroFluxo = btn.dataset.filter;
+    empresaFiltroFluxo = "";
     renderizarFluxo(obterLancamentosDoMes());
   });
 });
