@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { defineConfig } from "vite";
+import { defineConfig, loadEnv } from "vite";
 
 function copiarArquivosPWA() {
   return {
@@ -47,16 +47,30 @@ function copiarArquivosPWA() {
   };
 }
 
-export default defineConfig({
-  base: "./",
-  server: {
-    port: 5173,
-    host: true,
-    open: true
-  },
-  preview: {
-    port: 4173,
-    host: true
-  },
-  plugins: [copiarArquivosPWA()]
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, process.cwd(), "");
+  const supabaseTarget = env.VITE_SUPABASE_URL || "https://kvucjanmradbhoqyeomo.supabase.co";
+  const proxyConfig = {
+    "/supabase-proxy": {
+      target: supabaseTarget,
+      changeOrigin: true,
+      rewrite: (p) => p.replace(/^\/supabase-proxy/, "")
+    }
+  };
+
+  return {
+    base: "./",
+    server: {
+      port: 5173,
+      host: true,
+      open: true,
+      proxy: proxyConfig
+    },
+    preview: {
+      port: 4173,
+      host: true,
+      proxy: proxyConfig
+    },
+    plugins: [copiarArquivosPWA()]
+  };
 });

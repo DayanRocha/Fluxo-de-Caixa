@@ -3,6 +3,12 @@
   "framework": "vite",
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
+  "rewrites": [
+    {
+      "source": "/supabase-proxy/:path*",
+      "destination": "https://kvucjanmradbhoqyeomo.supabase.co/:path*"
+    }
+  ],
   "headers": [
     {
       "source": "/sw.js",

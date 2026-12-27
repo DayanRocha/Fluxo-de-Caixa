@@ -15,6 +15,19 @@ const parecePlaceholder =
 
 export const isSupabaseConfigured = !parecePlaceholder;
 
+// Em produção na Vercel (ou no servidor Vite), usa proxy de mesma origem (/supabase-proxy)
+// para evitar falhas/bloqueios de DNS/IPv6 de operadoras móveis (4G/5G) contra *.supabase.co.
+function resolverUrlSupabase() {
+  if (!isSupabaseConfigured) return "";
+  if (typeof window !== "undefined") {
+    const host = window.location.hostname;
+    if (host.endsWith(".vercel.app") || Boolean(env.DEV)) {
+      return `${window.location.origin}/supabase-proxy`;
+    }
+  }
+  return supabaseUrl;
+}
+
 // Fetch com timeout e retry automático para lidar com oscilações em dados móveis (4G/5G)
 async function fetchComRetry(input, init = {}) {
   const maxTentativas = 3;
@@ -51,8 +64,10 @@ async function fetchComRetry(input, init = {}) {
   throw ultimoErro || new Error("Falha de conexão");
 }
 
+const effectiveSupabaseUrl = resolverUrlSupabase();
+
 export const supabase = isSupabaseConfigured
-  ? createClient(supabaseUrl, supabaseKey, {
+  ? createClient(effectiveSupabaseUrl, supabaseKey, {
       global: {
         fetch: fetchComRetry
       },

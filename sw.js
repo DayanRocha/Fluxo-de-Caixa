@@ -1,4 +1,4 @@
-const CACHE_NAME = "fluxo-hortalicas-v18";
+const CACHE_NAME = "fluxo-hortalicas-v19";
 const ASSETS = [
   "./",
   "./index.html",
@@ -46,8 +46,9 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Ignora rotas internas de desenvolvimento do Vite
+  // Ignora chamadas de API (proxy Supabase) e rotas internas do Vite
   if (
+    url.pathname.startsWith("/supabase-proxy") ||
     url.pathname.startsWith("/@") ||
     url.pathname.includes("node_modules") ||
     url.searchParams.has("t") ||
