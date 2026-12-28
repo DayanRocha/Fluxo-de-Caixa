@@ -2753,6 +2753,78 @@ th {
   flex: 1 1 140px;
 }
 
+.company-prices-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.company-price-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 8px 10px;
+}
+
+.company-price-name {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--text);
+  min-width: 0;
+  flex: 1 1 150px;
+  overflow-wrap: anywhere;
+}
+
+.company-price-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 170px;
+}
+
+.company-price-input {
+  width: 100%;
+  min-width: 85px;
+  min-height: 38px;
+  padding: 6px 9px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text);
+  background: #ffffff;
+}
+
+@media (min-width: 760px) {
+  .company-price-input {
+    font-size: 0.9rem;
+    min-height: 36px;
+  }
+}
+
+.btn-save-emp-price {
+  min-height: 38px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: none;
+  background: var(--primary);
+  color: #ffffff;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.btn-save-emp-price:hover {
+  background: var(--primary-hover);
+}
+
 .stats-mini-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

@@ -79,7 +79,7 @@ export async function buscarDadosDaNuvem() {
 
   const [resLanc, resEmp, resConf] = await Promise.all([
     client.from("lancamentos").select("*").order("data", { ascending: false }),
-    client.from("empresas").select("nome").order("nome", { ascending: true }),
+    client.from("empresas").select("nome, preco_padrao").order("nome", { ascending: true }),
     client
       .from("configuracoes_app")
       .select("preco_padrao_maco")
@@ -92,10 +92,19 @@ export async function buscarDadosDaNuvem() {
   if (resConf.error) throw resConf.error;
 
   const lancamentos = (resLanc.data || []).map(dbToAppLancamento).filter(Boolean);
-  const empresasSalvas = (resEmp.data || [])
-    .map((e) => String(e.nome || "").trim())
-    .filter(Boolean)
-    .sort((a, b) => a.localeCompare(b, "pt-BR"));
+  const empresasSalvas = [];
+  const precosEmpresas = {};
+
+  (resEmp.data || []).forEach((e) => {
+    const nome = String(e.nome || "").trim();
+    if (!nome) return;
+    empresasSalvas.push(nome);
+    const precoEmp = Number(e.preco_padrao);
+    if (Number.isFinite(precoEmp) && precoEmp > 0) {
+      precosEmpresas[nome.toLowerCase()] = arredondarMoeda(precoEmp);
+    }
+  });
+  empresasSalvas.sort((a, b) => a.localeCompare(b, "pt-BR"));
 
   const preco = Number(resConf.data?.preco_padrao_maco);
   const config = {
@@ -103,7 +112,7 @@ export async function buscarDadosDaNuvem() {
       Number.isFinite(preco) && preco > 0 ? arredondarMoeda(preco) : DEFAULT_PRICE_MACO
   };
 
-  return { lancamentos, empresasSalvas, config };
+  return { lancamentos, empresasSalvas, precosEmpresas, config };
 }
 
 export async function upsertLancamentoNuvem(item) {
@@ -174,6 +183,26 @@ export async function renomearEmpresaNuvem(nomeAntigo, nomeNovo) {
     .eq("tipo", "pedido")
     .ilike("empresa", antigo);
   if (errLanc) throw errLanc;
+}
+
+export async function atualizarPrecoEmpresaNuvem(nome, precoPadrao) {
+  const client = exigirCliente();
+  const limpo = String(nome || "").trim();
+  if (!limpo) return;
+
+  const valor =
+    precoPadrao !== null &&
+    precoPadrao !== undefined &&
+    Number.isFinite(Number(precoPadrao)) &&
+    Number(precoPadrao) > 0
+      ? arredondarMoeda(precoPadrao)
+      : null;
+
+  const { error } = await client
+    .from("empresas")
+    .update({ preco_padrao: valor })
+    .ilike("nome", limpo);
+  if (error) throw error;
 }
 
 export async function salvarConfiguracoesNuvem(config) {

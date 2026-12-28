@@ -99,6 +99,7 @@ create trigger trg_lancamentos_updated_at
 create table if not exists public.empresas (
   id uuid primary key default gen_random_uuid(),
   nome text not null check (char_length(trim(nome)) > 0),
+  preco_padrao numeric(10, 2) check (preco_padrao is null or preco_padrao > 0),
   created_at timestamptz not null default now()
 );
 
@@ -110,6 +111,13 @@ begin
   ) then
     alter table public.empresas alter column user_id drop not null;
     alter table public.empresas alter column user_id set default null;
+  end if;
+
+  if not exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'empresas' and column_name = 'preco_padrao'
+  ) then
+    alter table public.empresas add column preco_padrao numeric(10, 2) check (preco_padrao is null or preco_padrao > 0);
   end if;
 end $$;
 

@@ -25,6 +25,7 @@ import {
 } from "./reports.js";
 import { isSupabaseConfigured } from "./supabaseClient.js";
 import {
+  atualizarPrecoEmpresaNuvem,
   buscarDadosDaNuvem,
   deletarEmpresaNuvem,
   deletarLancamentoNuvem,
@@ -39,6 +40,7 @@ import {
 // Estado da aplicação (fonte única de verdade: Supabase — sem localStorage)
 let lancamentos = [];
 let empresasSalvas = [];
+let precosEmpresas = {};
 let config = { precoPadraoMaco: DEFAULT_PRICE_MACO };
 
 let itensRascunho = [];
@@ -102,6 +104,21 @@ elEntradaData.value = dataHojeISO;
 elEntradaDataPagamento.value = dataHojeISO;
 elSaidaData.value = dataHojeISO;
 elItemPreco.value = config.precoPadraoMaco.toFixed(2);
+
+function obterPrecoParaEmpresa(nomeEmpresa) {
+  const chave = String(nomeEmpresa || "").trim().toLowerCase();
+  const precoEmp = chave ? Number(precosEmpresas[chave]) : NaN;
+  if (Number.isFinite(precoEmp) && precoEmp > 0) {
+    return precoEmp;
+  }
+  return config.precoPadraoMaco;
+}
+
+function aplicarPrecoEmpresaNoInput(nomeEmpresa) {
+  if (itemRascunhoEditIndex !== null) return;
+  elItemPreco.value = obterPrecoParaEmpresa(nomeEmpresa).toFixed(2);
+  atualizarPreviewItem();
+}
 
 function atualizarStatusPagamentoUI(pago) {
   entradaPago = Boolean(pago);
@@ -311,13 +328,11 @@ async function sincronizarDaNuvem(silencioso = false) {
     const remoto = await buscarDadosDaNuvem();
     lancamentos = remoto.lancamentos;
     empresasSalvas = remoto.empresasSalvas;
+    precosEmpresas = remoto.precosEmpresas || {};
     config = remoto.config;
     ultimoSyncOkMs = Date.now();
 
-    if (itemRascunhoEditIndex === null) {
-      elItemPreco.value = config.precoPadraoMaco.toFixed(2);
-      atualizarPreviewItem();
-    }
+    aplicarPrecoEmpresaNoInput(elEntradaEmpresa.value);
 
     renderizarEmpresasSalvas();
     renderizarSugestoesHortalicas();
@@ -371,7 +386,9 @@ async function removerEmpresaSalva(nome) {
   if (!ok) return;
 
   empresasSalvas = empresasSalvas.filter((e) => e !== nome);
+  delete precosEmpresas[nome.toLowerCase()];
   renderizarEmpresasSalvas();
+  renderizarPrecosEmpresasConfig();
   renderizarTudo();
   mostrarToast(`Empresa "${nome}" removida do Supabase.`);
 }
@@ -397,6 +414,11 @@ async function renomearEmpresaSalva(nomeAntigo, nomeNovo) {
   empresasSalvas = empresasSalvas
     .map((e) => (e === nomeAntigo ? limpo : e))
     .sort((a, b) => a.localeCompare(b, "pt-BR"));
+
+  if (Object.prototype.hasOwnProperty.call(precosEmpresas, nomeAntigo.toLowerCase())) {
+    precosEmpresas[limpo.toLowerCase()] = precosEmpresas[nomeAntigo.toLowerCase()];
+    delete precosEmpresas[nomeAntigo.toLowerCase()];
+  }
 
   lancamentos = lancamentos.map((l) =>
     l.tipo === "pedido" && String(l.empresa || "").toLowerCase() === nomeAntigo.toLowerCase()
@@ -524,7 +546,7 @@ function limparCamposItemInput(manterPrecoPadrao = true) {
   elItemNome.value = "";
   elItemQtd.value = "";
   if (manterPrecoPadrao) {
-    elItemPreco.value = config.precoPadraoMaco.toFixed(2);
+    elItemPreco.value = obterPrecoParaEmpresa(elEntradaEmpresa.value).toFixed(2);
   }
   itemRascunhoEditIndex = null;
   document.getElementById("btnSalvarItemRascunho").textContent = "+ Lançar item";
@@ -1525,12 +1547,51 @@ function renderizarTudo() {
   renderizarFluxo(itensMes);
 }
 
+function renderizarPrecosEmpresasConfig() {
+  const container = document.getElementById("listaPrecosEmpresas");
+  if (!container) return;
+
+  if (empresasSalvas.length === 0) {
+    container.innerHTML = `<span class="helper-note">Nenhuma empresa salva ainda. Salve uma empresa na aba Entrada para definir um preço próprio.</span>`;
+    return;
+  }
+
+  container.innerHTML = empresasSalvas
+    .map((emp, idx) => {
+      const precoSalvo = precosEmpresas[emp.toLowerCase()];
+      const valorAttr = Number.isFinite(Number(precoSalvo)) && Number(precoSalvo) > 0
+        ? Number(precoSalvo).toFixed(2)
+        : "";
+      return `
+        <div class="company-price-row">
+          <span class="company-price-name">${escaparHTML(emp)}</span>
+          <div class="company-price-controls">
+            <input
+              type="number"
+              class="company-price-input"
+              step="0.01"
+              min="0.01"
+              inputmode="decimal"
+              data-price-input-index="${idx}"
+              value="${valorAttr}"
+              placeholder="Geral (${formatarMoeda(config.precoPadraoMaco)})"
+              aria-label="Preço para ${escaparHTML(emp)}"
+            />
+            <button type="button" class="btn-save-emp-price" data-action="salvar-preco-empresa" data-index="${idx}">Salvar</button>
+          </div>
+        </div>
+      `;
+    })
+    .join("");
+}
+
 function atualizarEstatisticasModalConfig() {
   const mesesSet = new Set(lancamentos.map((l) => l.data.slice(0, 7)));
   document.getElementById("statTotalRegistros").textContent = String(lancamentos.length);
   document.getElementById("statTotalEmpresas").textContent = String(empresasSalvas.length);
   document.getElementById("statTotalMeses").textContent = String(mesesSet.size);
   document.getElementById("inputPrecoPadrao").value = config.precoPadraoMaco.toFixed(2);
+  renderizarPrecosEmpresasConfig();
 }
 
 // Eventos globais e delegação segura (sem inline onclick)
@@ -1544,9 +1605,44 @@ document.addEventListener("click", (e) => {
     const emp = empresasSalvas[Number(target.dataset.index)];
     if (emp) {
       elEntradaEmpresa.value = emp;
+      aplicarPrecoEmpresaNoInput(emp);
       alternarDropdownEmpresas(false);
-      elEntradaEmpresa.focus();
+      elItemNome.focus();
     }
+    return;
+  }
+
+  if (action === "salvar-preco-empresa") {
+    if (!exigirAdmin()) return;
+    const idx = Number(target.dataset.index);
+    const emp = empresasSalvas[idx];
+    const input = document.querySelector(`[data-price-input-index="${idx}"]`);
+    if (!emp || !input) return;
+
+    const texto = input.value.trim();
+    const valorNum = texto === "" ? null : arredondarMoeda(parseFloat(texto));
+    if (texto !== "" && (!Number.isFinite(valorNum) || valorNum <= 0)) {
+      mostrarToast("Informe um preço maior que zero ou deixe em branco para usar o geral.");
+      input.focus();
+      return;
+    }
+
+    target.disabled = true;
+    executarOperacaoSupabase(
+      () => atualizarPrecoEmpresaNuvem(emp, valorNum),
+      "salvar preço da empresa"
+    ).then((ok) => {
+      target.disabled = false;
+      if (!ok) return;
+      if (valorNum === null) {
+        delete precosEmpresas[emp.toLowerCase()];
+        mostrarToast(`"${emp}" voltou a usar o preço geral (${formatarMoeda(config.precoPadraoMaco)}).`);
+      } else {
+        precosEmpresas[emp.toLowerCase()] = valorNum;
+        mostrarToast(`Preço de "${emp}" salvo: ${formatarMoeda(valorNum)}!`);
+      }
+      aplicarPrecoEmpresaNoInput(elEntradaEmpresa.value);
+    });
     return;
   }
 
@@ -1666,6 +1762,17 @@ elMonth.addEventListener("change", () => {
 // Empresa salvar e dropdown de empresas salvas
 document.getElementById("btnSalvarEmpresa").addEventListener("click", () => {
   adicionarEmpresaSalva(elEntradaEmpresa.value, false);
+});
+
+elEntradaEmpresa.addEventListener("change", () => {
+  aplicarPrecoEmpresaNoInput(elEntradaEmpresa.value);
+});
+
+elEntradaEmpresa.addEventListener("input", () => {
+  const chave = elEntradaEmpresa.value.trim().toLowerCase();
+  if (Object.prototype.hasOwnProperty.call(precosEmpresas, chave)) {
+    aplicarPrecoEmpresaNoInput(elEntradaEmpresa.value);
+  }
 });
 
 document.getElementById("btnToggleEmpresasSalvas").addEventListener("click", () => {
@@ -2082,10 +2189,8 @@ document.getElementById("btnSalvarPrecoPadrao").addEventListener("click", async 
   if (!ok) return;
 
   config = novaConfig;
-  if (itemRascunhoEditIndex === null) {
-    elItemPreco.value = config.precoPadraoMaco.toFixed(2);
-    atualizarPreviewItem();
-  }
+  aplicarPrecoEmpresaNoInput(elEntradaEmpresa.value);
+  renderizarPrecosEmpresasConfig();
   mostrarToast(`Preço padrão atualizado: ${formatarMoeda(config.precoPadraoMaco)}!`);
 });
 

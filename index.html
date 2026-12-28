@@ -518,12 +518,18 @@
       </div>
 
       <div class="settings-section">
-        <h4>💲 Preço padrão do maço</h4>
-        <p>Valor preenchido automaticamente ao lançar um novo item de hortaliça.</p>
+        <h4>💲 Preço padrão do maço (geral)</h4>
+        <p>Valor preenchido automaticamente quando a empresa não tiver um preço próprio.</p>
         <div class="settings-inline">
           <input type="number" id="inputPrecoPadrao" step="0.01" min="0.01" inputmode="decimal" />
           <button type="button" class="btn btn-primary" id="btnSalvarPrecoPadrao">Salvar preço</button>
         </div>
+      </div>
+
+      <div class="settings-section">
+        <h4>🏢 Preço por empresa</h4>
+        <p>Defina um preço diferente para cada empresa cadastrada (deixe em branco para usar o preço geral).</p>
+        <div class="company-prices-list" id="listaPrecosEmpresas"></div>
       </div>
 
       <div class="settings-section" style="border-color: var(--expense-border); background: #fef2f2;">
