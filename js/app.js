@@ -2405,3 +2405,33 @@ if (sessaoSalva) {
   bloquearAplicativo();
   elLoginCodigo.focus();
 }
+
+// Tela de carregamento (splash): desaparece suavemente após o app iniciar
+(function controlarTelaCarregamento() {
+  const splash = document.getElementById("telaCarregamento");
+  if (!splash) return;
+
+  const reduzirMovimento =
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const tempoMinimo = reduzirMovimento ? 120 : 600;
+  const inicio = performance.now();
+  let finalizado = false;
+
+  const fecharSplash = () => {
+    if (finalizado) return;
+    finalizado = true;
+    const espera = Math.max(0, tempoMinimo - (performance.now() - inicio));
+    window.setTimeout(() => {
+      splash.classList.add("saindo");
+      const remover = () => splash.remove();
+      splash.addEventListener("transitionend", remover, { once: true });
+      window.setTimeout(remover, 700);
+    }, espera);
+  };
+
+  if (document.readyState === "complete") fecharSplash();
+  else window.addEventListener("load", fecharSplash, { once: true });
+  // Garantia: nunca deixa a tela de carregamento presa na tela
+  window.setTimeout(fecharSplash, 1800);
+})();

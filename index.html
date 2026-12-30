@@ -19,11 +19,136 @@
   <link rel="stylesheet" href="./css/styles.css" />
 </head>
 <body>
+  <!-- Desenho de folha reutilizável (decoração) -->
+  <svg width="0" height="0" aria-hidden="true" focusable="false" style="position: absolute; overflow: hidden;">
+    <symbol id="folhaDesenho" viewBox="0 0 64 64">
+      <path d="M57 6C31 6 10 22 7 55c30 1 49-17 50-49Z" fill="currentColor"/>
+      <path d="M12 51C24 36 36 24 50 14" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M28 36c0-5 1-9 3-14M36 28c5 0 9-1 13-3" fill="none" stroke="rgba(255,255,255,.4)" stroke-width="1.8" stroke-linecap="round"/>
+    </symbol>
+  </svg>
+
+  <!-- TELA DE CARREGAMENTO (SPLASH) -->
+  <div class="app-splash" id="telaCarregamento" aria-hidden="true">
+    <svg class="splash-ondas" viewBox="0 0 1440 320" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0,190 C240,110 440,250 720,180 C1000,110 1200,230 1440,160 L1440,320 L0,320 Z" fill="rgba(255,255,255,0.08)"/>
+      <path d="M0,245 C260,175 480,295 760,225 C1040,155 1240,265 1440,205 L1440,320 L0,320 Z" fill="rgba(255,255,255,0.07)"/>
+    </svg>
+    <svg class="folha splash-folha splash-folha-1" aria-hidden="true"><use href="#folhaDesenho"/></svg>
+    <svg class="folha splash-folha splash-folha-2" aria-hidden="true"><use href="#folhaDesenho"/></svg>
+    <svg class="folha splash-folha splash-folha-3" aria-hidden="true"><use href="#folhaDesenho"/></svg>
+    <svg class="folha splash-folha splash-folha-4" aria-hidden="true"><use href="#folhaDesenho"/></svg>
+    <div class="splash-conteudo">
+      <div class="splash-logo-wrap">
+        <span class="splash-pulso"></span>
+        <span class="splash-pulso splash-pulso-2"></span>
+        <img src="./icons/icon.svg" alt="" class="splash-logo" width="96" height="96" />
+      </div>
+      <h1 class="splash-titulo">Ricca Hortaliças</h1>
+      <p class="splash-subtitulo">Fluxo de Caixa</p>
+      <div class="splash-progresso"><span></span></div>
+    </div>
+  </div>
+
   <!-- TELA DE ACESSO (LOGIN POR CÓDIGO) -->
   <div class="login-screen" id="telaLogin">
+    <div class="login-fundo" aria-hidden="true">
+      <svg class="folha folha-a"><use href="#folhaDesenho"/></svg>
+      <svg class="folha folha-b"><use href="#folhaDesenho"/></svg>
+      <svg class="folha folha-c"><use href="#folhaDesenho"/></svg>
+      <svg class="folha folha-d"><use href="#folhaDesenho"/></svg>
+      <svg class="login-onda login-onda-1" viewBox="0 0 1440 320" preserveAspectRatio="none">
+        <path d="M0,224 C240,140 480,300 760,220 C1040,140 1240,260 1440,180 L1440,320 L0,320 Z"/>
+      </svg>
+      <svg class="login-onda login-onda-2" viewBox="0 0 1440 320" preserveAspectRatio="none">
+        <path d="M0,262 C260,202 520,322 800,252 C1080,182 1280,292 1440,232 L1440,320 L0,320 Z"/>
+      </svg>
+    </div>
+
     <div class="login-card">
+      <div class="login-hero" aria-hidden="true">
+        <svg class="login-cesta" viewBox="0 0 260 180">
+          <defs>
+            <linearGradient id="lcCestaCorpo" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#f2c078"/>
+              <stop offset="1" stop-color="#cf8c3c"/>
+            </linearGradient>
+            <linearGradient id="lcCestaBorda" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#e9ae5d"/>
+              <stop offset="1" stop-color="#bf7c30"/>
+            </linearGradient>
+            <linearGradient id="lcTomate" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#f87171"/>
+              <stop offset="1" stop-color="#dc2626"/>
+            </linearGradient>
+            <linearGradient id="lcCenoura" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#fdba74"/>
+              <stop offset="1" stop-color="#f97316"/>
+            </linearGradient>
+            <clipPath id="lcRecorte">
+              <path d="M50 100 H210 L194 150 C191 157 185 161 178 161 H82 C75 161 69 157 66 150 Z"/>
+            </clipPath>
+          </defs>
+
+          <ellipse cx="130" cy="167" rx="78" ry="9" fill="#15803d" opacity="0.12"/>
+
+          <!-- Alface -->
+          <g>
+            <path d="M50 94 C34 86 30 66 44 56 C40 40 58 28 72 38 C78 22 102 22 106 40 C122 34 132 52 122 66 C134 78 122 94 106 94 Z" fill="#22c55e"/>
+            <path d="M60 92 C48 82 48 64 62 58 C62 44 82 38 92 50 C106 46 116 60 110 72 C118 84 106 94 94 92 Z" fill="#4ade80"/>
+            <path d="M72 92 C64 84 64 70 76 64 C82 54 98 56 102 66 C112 72 108 86 98 90 Z" fill="#86efac"/>
+            <g fill="none" stroke="#15803d" stroke-width="2" stroke-linecap="round" opacity="0.28">
+              <path d="M86 90 C86 78 90 68 98 60"/>
+              <path d="M64 64 C74 62 84 66 90 72"/>
+              <path d="M104 48 C106 56 104 62 100 68"/>
+            </g>
+          </g>
+
+          <!-- Cenoura -->
+          <g>
+            <path d="M188 42 C180 26 182 12 190 4 C194 16 196 28 194 42 Z" fill="#16a34a"/>
+            <path d="M186 42 C174 30 168 18 172 8 C182 16 188 28 190 42 Z" fill="#22c55e"/>
+            <path d="M191 42 C202 30 212 22 218 18 C214 30 204 40 194 44 Z" fill="#15803d"/>
+            <path d="M171 48 C171 38 205 38 205 48 C205 62 194 92 189 120 C188 124 185 124 184 120 C179 92 171 62 171 48 Z" fill="url(#lcCenoura)"/>
+            <g fill="none" stroke="#ea580c" stroke-width="2" stroke-linecap="round" opacity="0.4">
+              <path d="M177 56 Q188 62 199 56"/>
+              <path d="M180 72 Q188 77 196 72"/>
+              <path d="M182 90 Q188 94 193 90"/>
+            </g>
+            <path d="M178 52 C179 60 182 70 185 84" fill="none" stroke="#fed7aa" stroke-width="3" stroke-linecap="round" opacity="0.7"/>
+          </g>
+
+          <!-- Tomate -->
+          <g>
+            <circle cx="146" cy="72" r="22" fill="url(#lcTomate)"/>
+            <ellipse cx="138" cy="63" rx="6" ry="4" fill="#fff" opacity="0.35" transform="rotate(-25 138 63)"/>
+            <path d="M146 50 L150 57 L158 55 L153 62 L159 67 L151 67 L148 74 L144 68 L136 69 L141 62 L136 56 L144 57 Z" fill="#15803d"/>
+            <path d="M146 50 C146 44 149 40 154 38" fill="none" stroke="#166534" stroke-width="3" stroke-linecap="round"/>
+          </g>
+
+          <!-- Cesta -->
+          <path d="M50 100 H210 L194 150 C191 157 185 161 178 161 H82 C75 161 69 157 66 150 Z" fill="url(#lcCestaCorpo)"/>
+          <g clip-path="url(#lcRecorte)" fill="none" stroke="#a8641f" stroke-width="2.2" stroke-linecap="round" opacity="0.38">
+            <path d="M72 100 C76 120 82 140 90 160"/>
+            <path d="M108 100 C110 122 112 142 115 162"/>
+            <path d="M148 100 C148 122 146 142 144 162"/>
+            <path d="M186 100 C182 122 176 142 170 160"/>
+            <path d="M40 118 C80 124 180 124 220 118"/>
+            <path d="M48 138 C88 144 172 144 212 138"/>
+            <path d="M60 156 C92 160 168 160 200 156"/>
+          </g>
+          <rect x="38" y="84" width="184" height="20" rx="10" fill="url(#lcCestaBorda)"/>
+          <rect x="46" y="88" width="168" height="5" rx="2.5" fill="#fff" opacity="0.28"/>
+          <path d="M52 95 H208" fill="none" stroke="#8a531d" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="12 9" opacity="0.35"/>
+
+          <!-- Brilhos -->
+          <circle cx="228" cy="42" r="3" fill="#86efac" opacity="0.8"/>
+          <circle cx="30" cy="40" r="2.5" fill="#86efac" opacity="0.7"/>
+          <circle cx="232" cy="94" r="2" fill="#5eead4" opacity="0.8"/>
+        </svg>
+      </div>
+
       <div class="login-brand">
-        <img src="./icons/icon.svg" alt="Ícone Ricca Hortaliças" class="login-brand-icon" width="64" height="64" />
         <h1>Ricca Hortaliças</h1>
         <p>Fluxo de Caixa • Acesso restrito</p>
       </div>
